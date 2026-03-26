@@ -28,6 +28,7 @@ public class UserService implements UserDetailsService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final EmailService emailService;
+    private final ApiKeyService apiKeyService;
 
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
@@ -125,6 +126,7 @@ public class UserService implements UserDetailsService {
             user.setPlan(plan);
             user.setStripeSubscriptionId(stripeSubscriptionId);
             userRepository.save(user);
+            apiKeyService.syncPlanForEmail(user.getEmail(), plan, stripeSubscriptionId);
             log.info("User {} upgraded to plan {}", user.getEmail(), plan);
         });
     }
@@ -135,6 +137,7 @@ public class UserService implements UserDetailsService {
             user.setPlan(User.Plan.FREE);
             user.setStripeSubscriptionId(null);
             userRepository.save(user);
+            apiKeyService.syncPlanForEmail(user.getEmail(), User.Plan.FREE, null);
             log.info("User {} downgraded to FREE", user.getEmail());
         });
     }

@@ -4,7 +4,7 @@ import type { AuthUser } from '../hooks/useAuth'
 
 interface Props {
   onClose: () => void
-  onSuccess: (token: string, user: AuthUser) => void
+  onSuccess: (user: AuthUser) => void
   initialTab?: 'login' | 'register'
   onForgotPassword?: () => void
 }
@@ -32,6 +32,7 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ email, password, lang: localStorage.getItem('lang') || 'de' }),
       })
       const data = await res.json()
@@ -41,7 +42,7 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
         // Registration succeeded but email not verified yet
         setRegistrationPending(true)
       } else {
-        onSuccess(data.token, {
+        onSuccess({
           email: data.email,
           plan: data.plan,
           emailVerified: data.emailVerified,

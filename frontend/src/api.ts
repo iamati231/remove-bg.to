@@ -14,6 +14,7 @@ export async function createJob(
   if (token) headers['Authorization'] = `Bearer ${token}`
   const { data } = await axios.post<Job>(`${BASE}/jobs`, form, {
     headers,
+    withCredentials: true,
     onUploadProgress: (e) => {
       if (e.total && onUploadProgress) {
         onUploadProgress(Math.round((e.loaded * 100) / e.total))
@@ -40,23 +41,28 @@ export async function deleteJob(jobId: string): Promise<void> {
   await axios.delete(`${BASE}/jobs/${jobId}`)
 }
 
-export async function hdDownloadFile(jobId: string, fileId: string, token: string): Promise<Blob> {
+export async function hdDownloadFile(jobId: string, fileId: string, token?: string | null): Promise<Blob> {
+  const headers: Record<string, string> = {}
+  if (token) headers.Authorization = `Bearer ${token}`
   const res = await fetch(`${BASE}/jobs/${jobId}/files/${fileId}/hd`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
+    credentials: 'include',
+    headers,
   })
   if (res.status === 429) throw new Error('hd_credit_exhausted')
   if (!res.ok) throw new Error(`HD download failed: ${res.status}`)
   return res.blob()
 }
 
-export async function createCheckout(plan: 'STARTER' | 'PRO', token: string): Promise<string> {
+export async function createCheckout(plan: 'STARTER' | 'PRO', token?: string | null): Promise<string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  }
+  if (token) headers.Authorization = `Bearer ${token}`
   const res = await fetch(`${BASE}/user/checkout`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
+    credentials: 'include',
+    headers,
     body: JSON.stringify({ plan }),
   })
   const data = await res.json()
@@ -64,10 +70,13 @@ export async function createCheckout(plan: 'STARTER' | 'PRO', token: string): Pr
   return data.url as string
 }
 
-export async function cancelSubscription(token: string): Promise<void> {
+export async function cancelSubscription(token?: string | null): Promise<void> {
+  const headers: Record<string, string> = {}
+  if (token) headers.Authorization = `Bearer ${token}`
   const res = await fetch(`${BASE}/user/cancel-subscription`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
+    credentials: 'include',
+    headers,
   })
   const data = await res.json()
   if (!res.ok) throw new Error(data.error || 'Cancellation failed')

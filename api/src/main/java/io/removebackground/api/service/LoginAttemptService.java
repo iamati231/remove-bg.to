@@ -1,11 +1,21 @@
 package io.removebackground.api.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
@@ -18,6 +28,32 @@ public class LoginAttemptService {
     private static final int WINDOW_MINUTES = 15;
 
     private final ConcurrentHashMap<String, AttemptRecord> attempts = new ConcurrentHashMap<>();
+    private final ObjectMapper objectMapper;
+    private final Path storageFile;
+
+    public LoginAttemptService(
+            ObjectMapper objectMapper,
+            @Value("${app.storage.path:/tmp/rembg-storage}") String storagePath
+    ) {
+        this.objectMapper = objectMapper;
+        this.storageFile = Path.of(storagePath, "login-attempts.json");
+    }
+
+    @PostConstruct
+    void load() {
+        try {
+            Files.createDirectories(storageFile.getParent());
+            if (!Files.exists(storageFile)) {
+                return;
+            }
+            Map<String, AttemptRecord> loaded = objectMapper.readValue(storageFile.toFile(), new TypeReference<>() {});
+            attempts.clear();
+            attempts.putAll(loaded);
+            log.info("Loaded {} login-attempt records", attempts.size());
+        } catch (Exception e) {
+            log.warn("Could not load login-attempt state: {}", e.getMessage());
+        }
+    }
 
     public boolean isBlocked(String ip) {
         AttemptRecord record = attempts.get(ip);
@@ -25,6 +61,7 @@ public class LoginAttemptService {
         Instant windowEnd = record.windowStart().plus(WINDOW_MINUTES, ChronoUnit.MINUTES);
         if (Instant.now().isAfter(windowEnd)) {
             attempts.remove(ip);
+            persist();
             return false;
         }
         return record.count() >= MAX_ATTEMPTS;
@@ -39,15 +76,28 @@ public class LoginAttemptService {
             }
             return new AttemptRecord(existing.count() + 1, existing.windowStart());
         });
+        persist();
     }
 
     public void clearAttempts(String ip) {
         attempts.remove(ip);
+        persist();
     }
 
     @Scheduled(fixedDelay = 900000) // cleanup every 15 minutes
     public void cleanup() {
         Instant cutoff = Instant.now().minus(WINDOW_MINUTES, ChronoUnit.MINUTES);
         attempts.entrySet().removeIf(e -> e.getValue().windowStart().isBefore(cutoff));
+        persist();
+    }
+
+    private synchronized void persist() {
+        try {
+            Path tmpFile = storageFile.resolveSibling(storageFile.getFileName() + ".tmp");
+            objectMapper.writeValue(tmpFile.toFile(), new HashMap<>(attempts));
+            Files.move(tmpFile, storageFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException e) {
+            log.warn("Could not persist login-attempt state: {}", e.getMessage());
+        }
     }
 }

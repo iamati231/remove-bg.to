@@ -1,7 +1,9 @@
 package io.removebackground.api.service;
 
 import io.removebackground.api.model.ApiKey;
+import io.removebackground.api.model.User;
 import io.removebackground.api.repository.ApiKeyRepository;
+import io.removebackground.api.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -16,20 +18,30 @@ import java.util.UUID;
 public class ApiKeyService {
 
     private final ApiKeyRepository apiKeyRepository;
+    private final UserRepository userRepository;
 
     // ── Public API ────────────────────────────────────────────────────────────
 
-    /** Returns existing key for email or creates a new FREE-tier key. */
+    /** Returns existing key for email or creates one. Plan is synced with the user plan. */
     @Transactional
     public ApiKey getOrCreate(String email) {
         String lower = email.toLowerCase().trim();
-        return apiKeyRepository.findByEmailIgnoreCase(lower).orElseGet(() -> {
+        ApiKey key = apiKeyRepository.findByEmailIgnoreCase(lower).orElseGet(() -> {
             String token = "rmbg_" + UUID.randomUUID().toString().replace("-", "");
-            ApiKey key = new ApiKey(token, lower);
-            ApiKey saved = apiKeyRepository.save(key);
+            ApiKey created = new ApiKey(token, lower);
             log.info("Created API key for {}", lower);
-            return saved;
+            return created;
         });
+
+        ApiKey.Plan targetPlan = resolvePlanForEmail(lower);
+        if (key.getPlan() != targetPlan) {
+            key.setPlan(targetPlan);
+            if (targetPlan == ApiKey.Plan.FREE) {
+                key.setStripeSubscriptionId(null);
+            }
+            log.info("Synced API key plan for {} to {}", lower, targetPlan);
+        }
+        return apiKeyRepository.save(key);
     }
 
     @Transactional(readOnly = true)
@@ -77,4 +89,34 @@ public class ApiKeyService {
     public Optional<ApiKey> findBySubscriptionId(String subId) {
         return apiKeyRepository.findByStripeSubscriptionId(subId);
     }
+
+    @Transactional
+    public void syncPlanForEmail(String email, User.Plan userPlan, String stripeSubId) {
+        String lower = email.toLowerCase().trim();
+        apiKeyRepository.findByEmailIgnoreCase(lower).ifPresent(key -> {
+            ApiKey.Plan target = mapUserPlan(userPlan);
+            if (key.getPlan() != target || (target != ApiKey.Plan.FREE && stripeSubId != null && !stripeSubId.equals(key.getStripeSubscriptionId()))) {
+                key.setPlan(target);
+                key.setStripeSubscriptionId(target == ApiKey.Plan.FREE ? null : stripeSubId);
+                apiKeyRepository.save(key);
+                log.info("Synced API key {} to {} from user plan", key.getKey(), target);
+            }
+        });
+    }
+
+    private ApiKey.Plan resolvePlanForEmail(String email) {
+        return userRepository.findByEmailIgnoreCase(email)
+                .map(User::getPlan)
+                .map(this::mapUserPlan)
+                .orElse(ApiKey.Plan.FREE);
+    }
+
+    private ApiKey.Plan mapUserPlan(User.Plan plan) {
+        return switch (plan) {
+            case STARTER -> ApiKey.Plan.STARTER;
+            case PRO -> ApiKey.Plan.PRO;
+            default -> ApiKey.Plan.FREE;
+        };
+    }
+
 }

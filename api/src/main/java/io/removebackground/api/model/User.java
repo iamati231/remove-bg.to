@@ -24,8 +24,8 @@ public class User {
 
         public int maxFilesPerJob() {
             return switch (this) {
-                case PRO -> 20;
-                case STARTER -> 10;
+                case PRO -> 10;
+                case STARTER -> 5;
                 default -> 5;
             };
         }

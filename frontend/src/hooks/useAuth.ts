@@ -10,18 +10,16 @@ export interface AuthUser {
   monthlyImagesRemaining?: number
 }
 
-const TOKEN_KEY = 'auth_token'
-
 export function useAuth() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
 
-  const fetchMe = useCallback(async (token: string) => {
+  const fetchMe = useCallback(async () => {
     try {
       const res = await fetch('/api/v1/auth/me', {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include',
       })
-      if (!res.ok) { localStorage.removeItem(TOKEN_KEY); setUser(null); return }
+      if (!res.ok) { setUser(null); return }
       const data = await res.json()
       setUser(data as AuthUser)
     } catch {
@@ -30,22 +28,26 @@ export function useAuth() {
   }, [])
 
   useEffect(() => {
-    const token = localStorage.getItem(TOKEN_KEY)
-    if (token) { fetchMe(token).finally(() => setLoading(false)) }
-    else { setLoading(false) }
+    fetchMe().finally(() => setLoading(false))
   }, [fetchMe])
 
-  const login = useCallback((token: string, userData: AuthUser) => {
-    localStorage.setItem(TOKEN_KEY, token)
+  const login = useCallback((userData: AuthUser) => {
     setUser(userData)
   }, [])
 
-  const logout = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY)
+  const logout = useCallback(async () => {
+    try {
+      await fetch('/api/v1/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      })
+    } catch {
+      // ignore network errors on logout cleanup
+    }
     setUser(null)
   }, [])
 
-  const getToken = useCallback(() => localStorage.getItem(TOKEN_KEY), [])
+  const getToken = useCallback(() => null, [])
 
   return { user, loading, login, logout, getToken }
 }

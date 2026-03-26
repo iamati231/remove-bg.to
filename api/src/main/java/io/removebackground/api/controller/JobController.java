@@ -1,7 +1,7 @@
 package io.removebackground.api.controller;
 
 import io.removebackground.api.model.Job;
-import io.removebackground.api.model.JobFile;
+import io.removebackground.api.service.ClientIpService;
 import io.removebackground.api.service.IpRateLimitService;
 import io.removebackground.api.service.JobService;
 import io.removebackground.api.service.UserService;
@@ -15,11 +15,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 @Slf4j
 @RestController
@@ -31,6 +29,7 @@ public class JobController {
     private final JobService jobService;
     private final UserService userService;
     private final IpRateLimitService ipRateLimitService;
+    private final ClientIpService clientIpService;
 
     // POST /api/v1/jobs
     @PostMapping("/jobs")
@@ -39,9 +38,7 @@ public class JobController {
             Authentication auth,
             HttpServletRequest request) {
 
-        String ip = Optional.ofNullable(request.getHeader("X-Forwarded-For"))
-                .map(h -> h.split(",")[0].trim())
-                .orElse(request.getRemoteAddr());
+        String ip = clientIpService.resolve(request);
 
         // Enforce rate limits
         if (auth == null) {
