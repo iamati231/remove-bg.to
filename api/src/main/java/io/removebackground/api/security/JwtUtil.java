@@ -2,6 +2,8 @@ package io.removebackground.api.security;
 
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
+import io.jsonwebtoken.security.WeakKeyException;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -20,12 +22,25 @@ public class JwtUtil {
     @Value("${app.jwt.expiry-days:30}")
     private int expiryDays;
 
-    private SecretKey key() {
+    @PostConstruct
+    void validateSecret() {
         byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
-        // Pad/truncate to 32 bytes for HS256
-        byte[] keyBytes = new byte[32];
-        System.arraycopy(bytes, 0, keyBytes, 0, Math.min(bytes.length, 32));
-        return Keys.hmacShaKeyFor(keyBytes);
+        if (bytes.length < 32) {
+            throw new IllegalStateException(
+                "JWT secret is too short (%d bytes). Minimum 32 bytes (256 bits) required. "
+                    .formatted(bytes.length) +
+                "Generate one with: openssl rand -hex 32"
+            );
+        }
+        // Eagerly build the key to surface WeakKeyException at startup, not at first request
+        key();
+        log.info("JWT key validated ({} bytes)", bytes.length);
+    }
+
+    private SecretKey key() {
+        // Use the full secret — no truncation, no zero-padding.
+        // JJWT enforces HS256 minimum (256 bit) via WeakKeyException.
+        return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
     public String generate(String email) {

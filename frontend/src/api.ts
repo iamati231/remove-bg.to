@@ -3,17 +3,16 @@ import type { Job } from './types'
 
 const BASE = '/api/v1'
 
+// Global axios instance — always sends HttpOnly cookie
+const api = axios.create({ withCredentials: true })
+
 export async function createJob(
   files: File[],
   onUploadProgress?: (percent: number) => void,
-  token?: string | null,
 ): Promise<Job> {
   const form = new FormData()
   files.forEach((f) => form.append('files', f))
-  const headers: Record<string, string> = {}
-  if (token) headers['Authorization'] = `Bearer ${token}`
-  const { data } = await axios.post<Job>(`${BASE}/jobs`, form, {
-    headers,
+  const { data } = await api.post<Job>(`${BASE}/jobs`, form, {
     onUploadProgress: (e) => {
       if (e.total && onUploadProgress) {
         onUploadProgress(Math.round((e.loaded * 100) / e.total))
@@ -24,7 +23,7 @@ export async function createJob(
 }
 
 export async function getJob(jobId: string): Promise<Job> {
-  const { data } = await axios.get<Job>(`${BASE}/jobs/${jobId}`)
+  const { data } = await api.get<Job>(`${BASE}/jobs/${jobId}`)
   return data
 }
 
@@ -37,26 +36,24 @@ export function getArchiveUrl(jobId: string): string {
 }
 
 export async function deleteJob(jobId: string): Promise<void> {
-  await axios.delete(`${BASE}/jobs/${jobId}`)
+  await api.delete(`${BASE}/jobs/${jobId}`)
 }
 
-export async function hdDownloadFile(jobId: string, fileId: string, token: string): Promise<Blob> {
+export async function hdDownloadFile(jobId: string, fileId: string): Promise<Blob> {
   const res = await fetch(`${BASE}/jobs/${jobId}/files/${fileId}/hd`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
+    credentials: 'include',
   })
   if (res.status === 429) throw new Error('hd_credit_exhausted')
   if (!res.ok) throw new Error(`HD download failed: ${res.status}`)
   return res.blob()
 }
 
-export async function createCheckout(plan: 'STARTER' | 'PRO', token: string): Promise<string> {
+export async function createCheckout(plan: 'STARTER' | 'PRO'): Promise<string> {
   const res = await fetch(`${BASE}/user/checkout`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
     body: JSON.stringify({ plan }),
   })
   const data = await res.json()
@@ -64,10 +61,10 @@ export async function createCheckout(plan: 'STARTER' | 'PRO', token: string): Pr
   return data.url as string
 }
 
-export async function cancelSubscription(token: string): Promise<void> {
+export async function cancelSubscription(): Promise<void> {
   const res = await fetch(`${BASE}/user/cancel-subscription`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
+    credentials: 'include',
   })
   const data = await res.json()
   if (!res.ok) throw new Error(data.error || 'Cancellation failed')

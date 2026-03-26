@@ -32,6 +32,7 @@ services:
       - .env
     environment:
       - MODEL_NAME=${MODEL_NAME:-birefnet-general}
+      - WORKER_SECRET=${WORKER_SECRET}
     volumes:
       - model_cache:/root/.u2net
     healthcheck:

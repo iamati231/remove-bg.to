@@ -6,11 +6,16 @@ import io.removebackground.api.service.ClientIpService;
 import io.removebackground.api.service.LoginAttemptService;
 import io.removebackground.api.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -24,8 +29,16 @@ public class AuthController {
     private final LoginAttemptService loginAttemptService;
     private final ClientIpService clientIpService;
 
+    @Value("${app.jwt.expiry-days:30}")
+    private int expiryDays;
+
+    @Value("${app.cookie.secure:false}")
+    private boolean secureCookie;
+
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody Map<String, String> body, HttpServletRequest request) {
+    public ResponseEntity<?> register(@RequestBody Map<String, String> body,
+                                      HttpServletRequest request,
+                                      HttpServletResponse response) {
         String email = body.getOrDefault("email", "").trim().toLowerCase();
         String password = body.getOrDefault("password", "");
         String lang = body.getOrDefault("lang", "de");
@@ -41,7 +54,8 @@ public class AuthController {
         try {
             String token = userService.register(email, password, lang);
             var user = userService.findByEmail(email).orElseThrow();
-            return ResponseEntity.ok(buildUserResponse(token, user));
+            setAuthCookie(response, token);
+            return ResponseEntity.ok(buildUserResponse(user));
         } catch (IllegalArgumentException e) {
             loginAttemptService.recordFailure(ip);
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -49,7 +63,9 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody Map<String, String> body, HttpServletRequest request) {
+    public ResponseEntity<?> login(@RequestBody Map<String, String> body,
+                                   HttpServletRequest request,
+                                   HttpServletResponse response) {
         String email = body.get("email");
         String password = body.get("password");
         if (email == null || password == null) {
@@ -65,16 +81,41 @@ public class AuthController {
             String token = userService.login(email, password);
             User user = userService.findByEmail(email).orElseThrow();
             loginAttemptService.clearAttempts(ip);
-            return ResponseEntity.ok(buildUserResponse(token, user));
+            setAuthCookie(response, token);
+            return ResponseEntity.ok(buildUserResponse(user));
         } catch (IllegalArgumentException e) {
             loginAttemptService.recordFailure(ip);
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
 
-    private Map<String, Object> buildUserResponse(String token, User user) {
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout(HttpServletResponse response) {
+        // Clear the cookie by setting Max-Age=0
+        ResponseCookie cookie = ResponseCookie.from("auth_token", "")
+                .httpOnly(true)
+                .secure(secureCookie)
+                .sameSite("Strict")
+                .maxAge(0)
+                .path("/")
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+        return ResponseEntity.ok(Map.of("success", true));
+    }
+
+    private void setAuthCookie(HttpServletResponse response, String token) {
+        ResponseCookie cookie = ResponseCookie.from("auth_token", token)
+                .httpOnly(true)
+                .secure(secureCookie)
+                .sameSite("Strict")
+                .maxAge(Duration.ofDays(expiryDays))
+                .path("/")
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
+
+    private Map<String, Object> buildUserResponse(User user) {
         var map = new LinkedHashMap<String, Object>();
-        map.put("token", token);
         map.put("email", user.getEmail());
         map.put("plan", user.getPlan().name());
         map.put("emailVerified", user.isEmailVerified());

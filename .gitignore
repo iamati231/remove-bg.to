@@ -10,6 +10,10 @@ node_modules/
 *.jar
 !**/gradle-wrapper.jar
 
+node_modules/
+.vite/
+dist/
+
 # IDE
 .idea/
 *.iml

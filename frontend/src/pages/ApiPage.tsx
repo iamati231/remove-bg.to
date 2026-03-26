@@ -36,6 +36,7 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
   const [inputMode, setInputMode] = useState<'file' | 'url'>('file')
   const [fileInput, setFileInput] = useState<File | null>(null)
   const [urlInput, setUrlInput] = useState('')
+  const [format, setFormat] = useState<'png' | 'jpeg' | 'webp'>('png')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<TryResult | null>(null)
 
@@ -47,6 +48,8 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
     { code: '429', color: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300', desc: t('api.resp429') },
     { code: '500', color: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300', desc: t('api.resp500') },
   ]
+
+  const ext = format === 'jpeg' ? 'jpg' : format
 
   const execute = async () => {
     setLoading(true)
@@ -60,7 +63,9 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
       form.append('image_url', urlInput.trim())
       curlInput = `-F "image_url=${urlInput.trim()}"`
     }
-    const curl = `curl -X POST https://remove-bg.to/api/v2/remove-background \\\n  -H "Authorization: Bearer ${apiKeyInput || 'YOUR_KEY'}" \\\n  ${curlInput} \\\n  --output result.png`
+    form.append('output_format', format)
+    const formatFlag = format !== 'png' ? ` \\\n  -F "output_format=${format}"` : ''
+    const curl = `curl -X POST https://remove-bg.to/api/v2/remove-background \\\n  -H "Authorization: Bearer ${apiKeyInput || 'YOUR_KEY'}" \\\n  ${curlInput}${formatFlag} \\\n  --output result.${ext}`
     try {
       const res = await fetch('/api/v2/remove-background', {
         method: 'POST',
@@ -163,6 +168,19 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
                 )}
               </div>
 
+              {/* Output format */}
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">{t('api.tryOutputFormat')}</label>
+                <div className="flex gap-1">
+                  {(['png', 'jpeg', 'webp'] as const).map(f => (
+                    <button key={f} onClick={() => setFormat(f)}
+                      className={`rounded px-3 py-1 text-xs font-semibold uppercase ${format === f ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
+                      {f === 'jpeg' ? 'JPG' : f.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Execute */}
               <button
                 onClick={execute}
@@ -189,9 +207,9 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
                     {result.imageUrl && (
                       <div className="space-y-2">
                         <img src={result.imageUrl} alt="result" className="max-h-48 rounded border border-gray-200 dark:border-gray-700 object-contain bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiI+PHJlY3Qgd2lkdGg9IjgiIGhlaWdodD0iOCIgZmlsbD0iI2NjYyIvPjxyZWN0IHg9IjgiIHk9IjgiIHdpZHRoPSI4IiBoZWlnaHQ9IjgiIGZpbGw9IiNjY2MiLz48cmVjdCB5PSI4IiB3aWR0aD0iOCIgaGVpZ2h0PSI4IiBmaWxsPSIjZmZmIi8+PHJlY3QgeD0iOCIgd2lkdGg9IjgiIGhlaWdodD0iOCIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg==')]" />
-                        <a href={result.imageUrl} download="result.png"
+                        <a href={result.imageUrl} download={`result.${ext}`}
                           className="inline-flex items-center gap-1.5 rounded border border-green-500 px-3 py-1 text-xs font-semibold text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20">
-                          ↓ {t('api.tryDownload')}
+                          ↓ {t('api.tryDownload')} ({ext.toUpperCase()})
                         </a>
                       </div>
                     )}
@@ -215,6 +233,7 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
               {[
                 { name: 'file', type: 'binary', desc: t('api.paramFileDesc') },
                 { name: 'image_url', type: 'string', desc: t('api.paramUrlDesc') },
+                { name: 'output_format', type: 'string', desc: t('api.paramFormatDesc') },
               ].map((p, i) => (
                 <div key={p.name} className={`grid grid-cols-[180px_1fr] gap-4 px-4 py-3 ${i > 0 ? 'border-t border-gray-200 dark:border-gray-700' : ''} bg-white dark:bg-gray-800`}>
                   <div>
@@ -654,6 +673,46 @@ export function ApiPage() {
         <SwaggerEndpoint t={t} />
       </section>
 
+
+      {/* ── 4. Output formats ── */}
+      <section className="mb-14">
+        <SectionHeader>{t('api.formatsSectionTitle')}</SectionHeader>
+        <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">{t('api.formatsNote')}</p>
+        <div className="rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-gray-50 dark:bg-gray-900/40 text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide">
+                <th className="px-4 py-3 text-left">{t('api.formatFormat')}</th>
+                <th className="px-4 py-3 text-left">{t('api.formatTransparency')}</th>
+                <th className="px-4 py-3 text-left">{t('api.formatFileSize')}</th>
+                <th className="px-4 py-3 text-left hidden sm:table-cell">{t('api.formatBestFor')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+              {[
+                { fmt: 'PNG',  param: 'png',  transparency: t('api.formatYes'), size: t('api.formatSizeLarge'),    best: t('api.formatPngBest'),  bg: '' },
+                { fmt: 'JPEG', param: 'jpeg', transparency: t('api.formatNo'),  size: t('api.formatSizeSmall'),    best: t('api.formatJpgBest'),  bg: '' },
+                { fmt: 'WebP', param: 'webp', transparency: t('api.formatYes'), size: t('api.formatSizeSmallest'), best: t('api.formatWebpBest'), bg: '' },
+              ].map(row => (
+                <tr key={row.fmt} className="bg-white dark:bg-gray-800">
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-gray-900 dark:text-white">{row.fmt}</span>
+                      <code className="rounded bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 text-xs text-gray-500 dark:text-gray-400">{row.param}</code>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{row.transparency}</td>
+                  <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{row.size}</td>
+                  <td className="px-4 py-3 text-gray-600 dark:text-gray-400 hidden sm:table-cell">{row.best}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-xs text-gray-400 dark:text-gray-500">
+          {t('api.paramEither')}
+        </p>
+      </section>
 
       {/* ── 6. Code examples ── */}
       <section className="mb-14">

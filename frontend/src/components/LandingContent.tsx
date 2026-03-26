@@ -1,48 +1,48 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BeforeAfterSlider } from './BeforeAfterSlider'
 
-// ── Demo images (inline SVG) ──────────────────────────────────────────────────
+// ── Demo image pairs ───────────────────────────────────────────────────────────
+// Place your images in /public/demo/
+//
+//   person-before.jpg   – original portrait photo (with background)
+//   person-after.png    – same photo, background removed (transparent PNG)
+//   car-before.jpg      – original car photo (with background)
+//   car-after.png       – background removed
+//   animal-before.jpg   – original animal photo (with background)
+//   animal-after.png    – background removed
+//   product-before.jpg  – original product photo (with background)
+//   product-after.png   – background removed
+//
+// Recommended free sources for "before" photos: unsplash.com
+// Process them through the tool itself to generate the "after" PNG files.
 
-const FLOWER_PATHS = `
-  <ellipse cx="200" cy="138" rx="22" ry="44" fill="#f472b6"/>
-  <ellipse cx="200" cy="262" rx="22" ry="44" fill="#f472b6"/>
-  <ellipse cx="138" cy="200" rx="44" ry="22" fill="#f472b6"/>
-  <ellipse cx="262" cy="200" rx="44" ry="22" fill="#f472b6"/>
-  <ellipse cx="157" cy="157" rx="22" ry="44" fill="#f472b6" transform="rotate(45 157 157)"/>
-  <ellipse cx="243" cy="157" rx="22" ry="44" fill="#f472b6" transform="rotate(-45 243 157)"/>
-  <ellipse cx="157" cy="243" rx="22" ry="44" fill="#f472b6" transform="rotate(-45 157 243)"/>
-  <ellipse cx="243" cy="243" rx="22" ry="44" fill="#f472b6" transform="rotate(45 243 243)"/>
-  <circle cx="200" cy="200" r="40" fill="#fbbf24"/>
-  <circle cx="200" cy="200" r="22" fill="#f59e0b"/>
-  <circle cx="192" cy="193" r="4" fill="#fde68a" opacity="0.7"/>
-  <circle cx="208" cy="207" r="3" fill="#fde68a" opacity="0.7"/>
-  <rect x="193" y="298" width="14" height="72" fill="#4ade80" rx="7"/>
-  <ellipse cx="169" cy="330" rx="30" ry="11" fill="#4ade80" transform="rotate(-28 169 330)"/>
-  <ellipse cx="231" cy="352" rx="30" ry="11" fill="#4ade80" transform="rotate(28 231 352)"/>
-`
-
-const svgBefore = encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
-    <defs>
-      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#c7d2fe"/>
-        <stop offset="100%" stop-color="#a5b4fc"/>
-      </linearGradient>
-    </defs>
-    <rect width="400" height="400" fill="url(#bg)"/>
-    <rect x="20" y="20" width="360" height="360" rx="20" fill="white" opacity="0.15"/>
-    ${FLOWER_PATHS}
-  </svg>`,
-)
-
-const svgAfter = encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
-    ${FLOWER_PATHS}
-  </svg>`,
-)
-
-const DEMO_BEFORE = `data:image/svg+xml,${svgBefore}`
-const DEMO_AFTER  = `data:image/svg+xml,${svgAfter}`
+const DEMO_CATEGORIES = [
+  {
+    key: 'person',
+    labelKey: 'landing.catPerson',
+    before: '/demo/person-before.jpg',
+    after:  '/demo/person-after.png',
+  },
+  {
+    key: 'car',
+    labelKey: 'landing.catCar',
+    before: '/demo/car-before.jpg',
+    after:  '/demo/car-after.png',
+  },
+  {
+    key: 'animal',
+    labelKey: 'landing.catAnimal',
+    before: '/demo/animal-before.jpg',
+    after:  '/demo/animal-after.png',
+  },
+  {
+    key: 'product',
+    labelKey: 'landing.catProduct',
+    before: '/demo/product-before.jpg',
+    after:  '/demo/product-after.png',
+  },
+]
 
 // ── Feature icons ─────────────────────────────────────────────────────────────
 
@@ -83,6 +83,13 @@ const IconPrivacy = () => (
 export function LandingContent() {
   const { t } = useTranslation()
 
+  // Random category on every page load — user can switch freely via tabs
+  const [activeCat, setActiveCat] = useState(
+    () => Math.floor(Math.random() * DEMO_CATEGORIES.length),
+  )
+
+  const current = DEMO_CATEGORIES[activeCat]
+
   const features = [
     { icon: <IconBatch />,   title: t('landing.feat1Title'), desc: t('landing.feat1Desc'), color: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400' },
     { icon: <IconEditor />,  title: t('landing.feat2Title'), desc: t('landing.feat2Desc'), color: 'bg-purple-50 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400' },
@@ -115,16 +122,36 @@ export function LandingContent() {
 
       {/* ── Before / After Demo ── */}
       <section>
-        <div className="mb-8 text-center">
+        <div className="mb-6 text-center">
           <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white sm:text-3xl">
             {t('landing.demoTitle')}
           </h2>
           <p className="mt-2 text-gray-500 dark:text-gray-400">{t('landing.demoSubtitle')}</p>
         </div>
+
+        {/* Category tabs — no emoji, plain text */}
+        <div className="mb-6 flex justify-center gap-2 flex-wrap">
+          {DEMO_CATEGORIES.map((cat, i) => (
+            <button
+              key={cat.key}
+              onClick={() => setActiveCat(i)}
+              className={`rounded-full border px-5 py-1.5 text-sm font-semibold transition-all ${
+                activeCat === i
+                  ? 'border-indigo-500 bg-indigo-600 text-white shadow-md shadow-indigo-200 dark:shadow-indigo-900/40'
+                  : 'border-gray-200 bg-white text-gray-600 hover:border-indigo-300 hover:bg-indigo-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:border-indigo-500 dark:hover:bg-indigo-900/20'
+              }`}
+            >
+              {t(cat.labelKey)}
+            </button>
+          ))}
+        </div>
+
+        {/* Slider */}
         <div className="mx-auto max-w-sm">
           <BeforeAfterSlider
-            originalSrc={DEMO_BEFORE}
-            processedSrc={DEMO_AFTER}
+            key={current.key}
+            originalSrc={current.before}
+            processedSrc={current.after}
             background="transparent"
           />
           <p className="mt-3 text-center text-xs text-gray-400 dark:text-gray-500">
@@ -143,7 +170,6 @@ export function LandingContent() {
         <div className="grid gap-6 sm:grid-cols-3">
           {steps.map((s, i) => (
             <div key={i} className="relative flex flex-col items-center rounded-2xl border border-gray-100 bg-white p-6 text-center shadow-sm dark:border-gray-700 dark:bg-gray-800">
-              {/* Connector line */}
               {i < 2 && (
                 <div className="absolute right-0 top-10 hidden h-px w-6 translate-x-full bg-gray-200 dark:bg-gray-600 sm:block" />
               )}

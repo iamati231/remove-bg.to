@@ -27,6 +27,7 @@ services:
         condition: service_healthy
     environment:
       - WORKER_URL=http://worker:5000
+      - WORKER_SECRET=${WORKER_SECRET}
       - STORAGE_PATH=/tmp/rembg-storage
       - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
@@ -34,6 +35,7 @@ services:
       - STRIPE_PRO_PRICE_ID=${STRIPE_PRO_PRICE_ID:-}
       - APP_JPA_DDL_AUTO=validate
       - APP_SWAGGER_ENABLED=false
+      - APP_COOKIE_SECURE=true
     volumes:
       - storage:/tmp/rembg-storage
     healthcheck:
@@ -48,6 +50,7 @@ services:
     restart: unless-stopped
     environment:
       - MODEL_NAME=birefnet-general
+      - WORKER_SECRET=${WORKER_SECRET}
     volumes:
       - model_cache:/root/.u2net
     healthcheck:
