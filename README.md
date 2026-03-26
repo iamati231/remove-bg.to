@@ -40,7 +40,7 @@ MODEL_NAME=birefnet-general-lite uvicorn main:app --reload --port 5000
 ### API
 ```bash
 cd api
-./mvnw spring-boot:run -Dspring-boot.run.arguments="--app.worker.url=http://localhost:5000"
+mvn spring-boot:run -Dspring-boot.run.arguments="--app.worker.url=http://localhost:5000"
 ```
 
 ### Frontend
@@ -77,3 +77,12 @@ app:
 
 Dieses Projekt implementiert den MVP laut Anforderungsdokumentation.
 Vor einem Go-Live sind die Gates GL-01 bis GL-08 zu erfüllen (siehe Dokumentation).
+
+
+## Security-Hinweise für Produktion
+
+- Setze `APP_ALLOWED_ORIGINS` auf die erlaubten Frontend-Domains (kommasepariert).
+- Lasse `APP_SWAGGER_ENABLED=false`, außer in internen Staging-Umgebungen.
+- Setze einen starken `JWT_SECRET` über Umgebungsvariablen.
+- Nutze in Produktion `APP_JPA_DDL_AUTO=validate` (oder `none`) statt automatischer Schema-Updates.
+- Setze `APP_TRUSTED_PROXIES` auf die IPs deines Reverse-Proxys, damit `X-Forwarded-For` nicht spoofbar ist.
