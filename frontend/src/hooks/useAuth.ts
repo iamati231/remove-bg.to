@@ -10,18 +10,16 @@ export interface AuthUser {
   monthlyImagesRemaining?: number
 }
 
-const TOKEN_KEY = 'auth_token'
-
 export function useAuth() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [loading, setLoading] = useState(true)
 
-  const fetchMe = useCallback(async (token: string) => {
+  const fetchMe = useCallback(async () => {
     try {
       const res = await fetch('/api/v1/auth/me', {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include', // sends HttpOnly cookie automatically
       })
-      if (!res.ok) { localStorage.removeItem(TOKEN_KEY); setUser(null); return }
+      if (!res.ok) { setUser(null); return }
       const data = await res.json()
       setUser(data as AuthUser)
     } catch {
@@ -29,23 +27,25 @@ export function useAuth() {
     }
   }, [])
 
+  // Check session on mount — cookie is sent automatically by the browser
   useEffect(() => {
-    const token = localStorage.getItem(TOKEN_KEY)
-    if (token) { fetchMe(token).finally(() => setLoading(false)) }
-    else { setLoading(false) }
+    fetchMe().finally(() => setLoading(false))
   }, [fetchMe])
 
-  const login = useCallback((token: string, userData: AuthUser) => {
-    localStorage.setItem(TOKEN_KEY, token)
+  const login = useCallback((userData: AuthUser) => {
+    // Cookie is already set by the server response; just update local state
     setUser(userData)
   }, [])
 
-  const logout = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY)
+  const logout = useCallback(async () => {
+    try {
+      await fetch('/api/v1/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      })
+    } catch { /* ignore network errors on logout */ }
     setUser(null)
   }, [])
 
-  const getToken = useCallback(() => localStorage.getItem(TOKEN_KEY), [])
-
-  return { user, loading, login, logout, getToken }
+  return { user, loading, login, logout }
 }

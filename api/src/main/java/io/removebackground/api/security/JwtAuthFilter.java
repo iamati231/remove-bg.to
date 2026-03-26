@@ -3,6 +3,7 @@ package io.removebackground.api.security;
 import io.removebackground.api.service.UserService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -29,15 +30,30 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             @NonNull HttpServletResponse response,
             @NonNull FilterChain chain) throws ServletException, IOException {
 
-        String header = request.getHeader("Authorization");
-        if (header == null || !header.startsWith("Bearer ")) {
-            chain.doFilter(request, response);
-            return;
+        // 1. Try HttpOnly cookie first (browser clients)
+        String token = null;
+        Cookie[] cookies = request.getCookies();
+        if (cookies != null) {
+            for (Cookie c : cookies) {
+                if ("auth_token".equals(c.getName())) {
+                    token = c.getValue();
+                    break;
+                }
+            }
         }
 
-        String token = header.substring(7).trim();
-        // Skip API v2 keys (they start with "rmbg_")
-        if (token.startsWith("rmbg_")) {
+        // 2. Fallback to Authorization: Bearer header (API clients / SDK — rmbg_ keys handled by ApiV2 filter)
+        if (token == null) {
+            String header = request.getHeader("Authorization");
+            if (header != null && header.startsWith("Bearer ")) {
+                String candidate = header.substring(7).trim();
+                if (!candidate.startsWith("rmbg_")) {
+                    token = candidate;
+                }
+            }
+        }
+
+        if (token == null) {
             chain.doFilter(request, response);
             return;
         }

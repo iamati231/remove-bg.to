@@ -62,7 +62,7 @@ export default function App() {
     return params.get('upgraded') === 'true'
   })
 
-  const { user, loading: authLoading, login, logout, getToken } = useAuth()
+  const { user, loading: authLoading, login, logout } = useAuth()
   const [showAuthModal, setShowAuthModal] = useState(false)
   const [showPlansModal, setShowPlansModal] = useState(false)
   const [authTab, setAuthTab] = useState<'login' | 'register'>('login')
@@ -88,18 +88,17 @@ export default function App() {
   }
 
   const handleUpgrade = useCallback(async (plan: 'STARTER' | 'PRO') => {
-    const token = getToken()
-    if (!token) { setAuthTab('login'); setShowAuthModal(true); return }
+    if (!user) { setAuthTab('login'); setShowAuthModal(true); return }
     setCheckoutLoading(plan)
     try {
-      const url = await createCheckout(plan, token)
+      const url = await createCheckout(plan)
       window.location.href = url
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Checkout failed')
     } finally {
       setCheckoutLoading(null)
     }
-  }, [getToken])
+  }, [user])
 
   const [localFiles, setLocalFiles] = useState<LocalFile[]>([])
   const [job, setJob] = useState<Job | null>(null)
@@ -189,7 +188,7 @@ export default function App() {
     setUploadProgress(0)
     setAppState('submitting')
     try {
-      setJob(await createJob(localFiles.map((lf) => lf.file), setUploadProgress, getToken()))
+      setJob(await createJob(localFiles.map((lf) => lf.file), setUploadProgress))
       setUploadProgress(null)
       setAppState('processing')
     } catch (err: unknown) {
@@ -337,7 +336,7 @@ export default function App() {
                             if (!confirm(t('auth.cancelSubscriptionConfirm'))) return
                             setCancelLoading(true)
                             try {
-                              await cancelSubscription(getToken()!)
+                              await cancelSubscription()
                               alert(t('auth.cancelSubscriptionSuccess'))
                             } catch {
                               alert(t('auth.cancelSubscriptionError'))
@@ -441,7 +440,8 @@ export default function App() {
             <button
               onClick={() => fetch('/api/v1/auth/resend-verification', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
                 body: JSON.stringify({ lang }),
               })}
               className="ml-4 shrink-0 text-xs font-semibold text-yellow-700 hover:underline dark:text-yellow-400"
@@ -574,7 +574,6 @@ export default function App() {
                 onSaveBackground={handleSaveBackground}
                 outputFormat={outputFormat}
                 hdDownloadAvailable={!hdCreditUsed && (user?.hdDownloadAvailable ?? false)}
-                authToken={getToken()}
                 onHdCreditUsed={() => setHdCreditUsed(true)}
               />
             </div>
@@ -690,7 +689,7 @@ export default function App() {
         <AuthModal
           initialTab={authTab}
           onClose={() => setShowAuthModal(false)}
-          onSuccess={(token, userData) => { login(token, userData); setHdCreditUsed(false) }}
+          onSuccess={(userData) => { login(userData); setHdCreditUsed(false) }}
           onForgotPassword={() => { setShowAuthModal(false); navigate(`/${lang}/forgot-password`) }}
         />
       )}
