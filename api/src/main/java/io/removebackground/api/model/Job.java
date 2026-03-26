@@ -1,0 +1,20 @@
+package io.removebackground.api.model;
+
+import lombok.Data;
+
+import java.time.Instant;
+import java.util.List;
+
+@Data
+public class Job {
+
+    private final String id;
+    private final Instant createdAt = Instant.now();
+    private final List<JobFile> files;
+    /** "free" = compressed/resized, "pro" = original quality */
+    private final String quality;
+
+    public boolean isExpired(long ttlMinutes) {
+        return createdAt.plusSeconds(ttlMinutes * 60).isBefore(Instant.now());
+    }
+}

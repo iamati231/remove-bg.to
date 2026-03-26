@@ -1,0 +1,70 @@
+spring:
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 125MB
+  jpa:
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    open-in-view: false
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+server:
+  port: 8080
+  error:
+    include-message: always
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:change-this-secret-in-production-min-256-bits-long-key}
+    expiry-days: 30
+  worker:
+    url: ${WORKER_URL:http://localhost:5000}
+    timeout-seconds: 120
+  jobs:
+    max-files-per-job: 5
+    ttl-minutes: 30
+  storage:
+    path: ${STORAGE_PATH:/tmp/rembg-storage}
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY:}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+    starter-price-id: ${STRIPE_STARTER_PRICE_ID:}
+    pro-price-id: ${STRIPE_PRO_PRICE_ID:}
+    success-url: ${STRIPE_SUCCESS_URL:https://remove-bg.to/?view=api&upgraded=true}
+    cancel-url: ${STRIPE_CANCEL_URL:https://remove-bg.to/?view=api}
+  email-verification:
+    enabled: ${EMAIL_VERIFICATION_ENABLED:true}
+    base-url: ${APP_BASE_URL:http://localhost:5173}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: alpha
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss} %-5level [%15.15t] %-40.40logger{39} : %msg%n"

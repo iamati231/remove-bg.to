@@ -1,0 +1,383 @@
+import { useRef, useEffect, useState, useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
+
+type BrushMode = 'erase' | 'restore' | 'pan'
+
+interface Props {
+  resultUrl: string
+  onExport: (dataUrl: string) => void
+}
+
+export function ImageEditor({ resultUrl, onExport }: Props) {
+  const { t } = useTranslation()
+  const containerRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+
+  const [zoom, setZoom] = useState(1)
+  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [brushMode, setBrushMode] = useState<BrushMode>('erase')
+  const [brushSize, setBrushSize] = useState(20)
+  const [loaded, setLoaded] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [canUndo, setCanUndo] = useState(false)
+  const [canRedo, setCanRedo] = useState(false)
+
+  // Refs for use in event handlers without stale closures
+  const zoomRef = useRef(zoom)
+  const panRef = useRef(pan)
+  const brushModeRef = useRef(brushMode)
+  const brushSizeRef = useRef(brushSize)
+  useEffect(() => { zoomRef.current = zoom }, [zoom])
+  useEffect(() => { panRef.current = pan }, [pan])
+  useEffect(() => { brushModeRef.current = brushMode }, [brushMode])
+  useEffect(() => { brushSizeRef.current = brushSize }, [brushSize])
+
+  const originalDataRef = useRef<ImageData | null>(null)
+  const undoStack = useRef<ImageData[]>([])
+  const redoStack = useRef<ImageData[]>([])
+  const isPainting = useRef(false)
+  const panStart = useRef<{ mx: number; my: number; px: number; py: number } | null>(null)
+
+  // Load result image into canvas (via fetch → blob to avoid CORS canvas taint)
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return
+
+    setLoaded(false)
+    setLoadError(null)
+
+    const img = new Image()
+    img.onerror = () => setLoadError(t('editor.errorLoad'))
+    img.onload = () => {
+      canvas.width = img.naturalWidth
+      canvas.height = img.naturalHeight
+      ctx.drawImage(img, 0, 0)
+      originalDataRef.current = ctx.getImageData(0, 0, canvas.width, canvas.height)
+      undoStack.current = []
+      redoStack.current = []
+      setCanUndo(false)
+      setCanRedo(false)
+
+      const container = containerRef.current
+      if (container) {
+        const s = Math.min(
+          container.clientWidth / img.naturalWidth,
+          container.clientHeight / img.naturalHeight,
+          1,
+        )
+        const px = (container.clientWidth - img.naturalWidth * s) / 2
+        const py = (container.clientHeight - img.naturalHeight * s) / 2
+        setZoom(s)
+        setPan({ x: px, y: py })
+        zoomRef.current = s
+        panRef.current = { x: px, y: py }
+      }
+      setLoaded(true)
+    }
+    img.src = resultUrl
+  }, [resultUrl])
+
+  const toCanvasCoords = useCallback((clientX: number, clientY: number) => {
+    const container = containerRef.current
+    if (!container) return null
+    const rect = container.getBoundingClientRect()
+    return {
+      x: (clientX - rect.left - panRef.current.x) / zoomRef.current,
+      y: (clientY - rect.top - panRef.current.y) / zoomRef.current,
+    }
+  }, [])
+
+  const pushUndo = useCallback(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return
+    undoStack.current = [...undoStack.current.slice(-19), ctx.getImageData(0, 0, canvas.width, canvas.height)]
+    redoStack.current = []
+    setCanUndo(true)
+    setCanRedo(false)
+  }, [])
+
+  const paintAt = useCallback((x: number, y: number) => {
+    const canvas = canvasRef.current
+    if (!canvas || !originalDataRef.current) return
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return
+    const r = brushSizeRef.current
+    const ox = Math.floor(x) - r
+    const oy = Math.floor(y) - r
+    const size = r * 2 + 1
+    const patch = ctx.getImageData(ox, oy, size, size)
+    const orig = originalDataRef.current
+    const cw = canvas.width
+    const mode = brushModeRef.current
+
+    for (let py = 0; py < size; py++) {
+      for (let px2 = 0; px2 < size; px2++) {
+        if ((px2 - r) ** 2 + (py - r) ** 2 > r * r) continue
+        const gx = ox + px2
+        const gy = oy + py
+        if (gx < 0 || gy < 0 || gx >= cw || gy >= canvas.height) continue
+        const i = (py * size + px2) * 4
+        const oi = (gy * cw + gx) * 4
+        if (mode === 'erase') {
+          patch.data[i + 3] = 0
+        } else {
+          patch.data[i + 0] = orig.data[oi + 0]
+          patch.data[i + 1] = orig.data[oi + 1]
+          patch.data[i + 2] = orig.data[oi + 2]
+          patch.data[i + 3] = orig.data[oi + 3]
+        }
+      }
+    }
+    ctx.putImageData(patch, ox, oy)
+  }, [])
+
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    e.preventDefault()
+    if (brushModeRef.current === 'pan' || e.button === 1) {
+      panStart.current = { mx: e.clientX, my: e.clientY, px: panRef.current.x, py: panRef.current.y }
+      return
+    }
+    if (e.button !== 0) return
+    pushUndo()
+    isPainting.current = true
+    const pos = toCanvasCoords(e.clientX, e.clientY)
+    if (pos) paintAt(pos.x, pos.y)
+  }, [pushUndo, toCanvasCoords, paintAt])
+
+  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    if (panStart.current) {
+      const dx = e.clientX - panStart.current.mx
+      const dy = e.clientY - panStart.current.my
+      const newPan = { x: panStart.current.px + dx, y: panStart.current.py + dy }
+      setPan(newPan)
+      panRef.current = newPan
+      return
+    }
+    if (!isPainting.current) return
+    const pos = toCanvasCoords(e.clientX, e.clientY)
+    if (pos) paintAt(pos.x, pos.y)
+  }, [toCanvasCoords, paintAt])
+
+  const handleMouseUp = useCallback(() => {
+    panStart.current = null
+    isPainting.current = false
+  }, [])
+
+  const handleWheel = useCallback((e: React.WheelEvent) => {
+    e.preventDefault()
+    const container = containerRef.current
+    if (!container) return
+    const rect = container.getBoundingClientRect()
+    const mx = e.clientX - rect.left
+    const my = e.clientY - rect.top
+    const factor = e.deltaY < 0 ? 1.12 : 0.9
+    const newZoom = Math.min(Math.max(zoomRef.current * factor, 0.05), 20)
+    const scale = newZoom / zoomRef.current
+    const newPan = {
+      x: mx - scale * (mx - panRef.current.x),
+      y: my - scale * (my - panRef.current.y),
+    }
+    setZoom(newZoom)
+    setPan(newPan)
+    zoomRef.current = newZoom
+    panRef.current = newPan
+  }, [])
+
+  const zoomBy = useCallback((factor: number) => {
+    const container = containerRef.current
+    if (!container) return
+    const cx = container.clientWidth / 2
+    const cy = container.clientHeight / 2
+    const newZoom = Math.min(Math.max(zoomRef.current * factor, 0.05), 20)
+    const scale = newZoom / zoomRef.current
+    const newPan = {
+      x: cx - scale * (cx - panRef.current.x),
+      y: cy - scale * (cy - panRef.current.y),
+    }
+    setZoom(newZoom)
+    setPan(newPan)
+    zoomRef.current = newZoom
+    panRef.current = newPan
+  }, [])
+
+  const undo = useCallback(() => {
+    if (!undoStack.current.length) return
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return
+    redoStack.current = [...redoStack.current, ctx.getImageData(0, 0, canvas.width, canvas.height)]
+    const prev = undoStack.current[undoStack.current.length - 1]
+    undoStack.current = undoStack.current.slice(0, -1)
+    ctx.putImageData(prev, 0, 0)
+    setCanUndo(undoStack.current.length > 0)
+    setCanRedo(true)
+  }, [])
+
+  const redo = useCallback(() => {
+    if (!redoStack.current.length) return
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return
+    undoStack.current = [...undoStack.current, ctx.getImageData(0, 0, canvas.width, canvas.height)]
+    const next = redoStack.current[redoStack.current.length - 1]
+    redoStack.current = redoStack.current.slice(0, -1)
+    ctx.putImageData(next, 0, 0)
+    setCanUndo(true)
+    setCanRedo(redoStack.current.length > 0)
+  }, [])
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === 'z') { e.preventDefault(); undo() }
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.shiftKey && e.key === 'Z'))) { e.preventDefault(); redo() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [undo, redo])
+
+  const handleExport = useCallback(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    onExport(canvas.toDataURL('image/png'))
+  }, [onExport])
+
+  const cursor = brushMode === 'pan' ? 'grab' : 'crosshair'
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center gap-2">
+        {/* Brush modes */}
+        <div className="flex rounded-lg border border-gray-200 overflow-hidden text-xs sm:text-sm dark:border-gray-600">
+          <button
+            onClick={() => setBrushMode('erase')}
+            className={`px-2 py-1.5 sm:px-3 font-medium transition-colors ${brushMode === 'erase' ? 'bg-rose-500 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
+          >
+            {t('editor.erase')}
+          </button>
+          <button
+            onClick={() => setBrushMode('restore')}
+            className={`px-2 py-1.5 sm:px-3 font-medium transition-colors border-l border-gray-200 dark:border-gray-600 ${brushMode === 'restore' ? 'bg-emerald-500 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
+          >
+            {t('editor.restore')}
+          </button>
+          <button
+            onClick={() => setBrushMode('pan')}
+            className={`px-2 py-1.5 sm:px-3 font-medium transition-colors border-l border-gray-200 dark:border-gray-600 ${brushMode === 'pan' ? 'bg-blue-500 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
+          >
+            {t('editor.pan')}
+          </button>
+        </div>
+
+        {/* Brush size */}
+        {brushMode !== 'pan' && (
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-gray-500 dark:text-gray-400">{t('editor.size')}</span>
+            <input
+              type="range" min={2} max={80} value={brushSize}
+              onChange={e => setBrushSize(+e.target.value)}
+              className="w-16 sm:w-20 accent-gray-700 dark:accent-gray-300"
+            />
+            <span className="text-xs text-gray-700 w-6 tabular-nums dark:text-gray-300">{brushSize}</span>
+          </div>
+        )}
+
+        {/* Zoom */}
+        <div className="flex items-center gap-1 ml-auto">
+          <button onClick={() => zoomBy(0.8)} className="px-2 py-1 text-sm border border-gray-200 rounded hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700">−</button>
+          <span className="text-xs w-12 text-center text-gray-600 tabular-nums dark:text-gray-400">{Math.round(zoom * 100)}%</span>
+          <button onClick={() => zoomBy(1.25)} className="px-2 py-1 text-sm border border-gray-200 rounded hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700">+</button>
+        </div>
+
+        {/* Undo / Redo */}
+        <button
+          onClick={undo} disabled={!canUndo}
+          title="Rückgängig (Strg+Z)"
+          className="px-2.5 py-1 text-sm border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+        >
+          ↩ {t('editor.undo')}
+        </button>
+        <button
+          onClick={redo} disabled={!canRedo}
+          title="Wiederholen (Strg+Y)"
+          className="px-2.5 py-1 text-sm border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+        >
+          ↪ {t('editor.redo')}
+        </button>
+
+        <button
+          onClick={handleExport}
+          className="px-3 py-1.5 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-medium"
+        >
+          {t('editor.apply')}
+        </button>
+      </div>
+
+      {/* Canvas viewport */}
+      <div
+        ref={containerRef}
+        className="relative overflow-hidden rounded-xl border border-gray-200 select-none dark:border-gray-600"
+        style={{
+          height: 'clamp(280px, 50vh, 420px)',
+          cursor,
+          backgroundImage:
+            'linear-gradient(45deg,#d1d5db 25%,transparent 25%),' +
+            'linear-gradient(-45deg,#d1d5db 25%,transparent 25%),' +
+            'linear-gradient(45deg,transparent 75%,#d1d5db 75%),' +
+            'linear-gradient(-45deg,transparent 75%,#d1d5db 75%)',
+          backgroundSize: '16px 16px',
+          backgroundPosition: '0 0,0 8px,8px -8px,-8px 0px',
+        }}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseUp}
+        onWheel={handleWheel}
+      >
+        {/* Canvas is always mounted so canvasRef is available for the effect */}
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            transformOrigin: '0 0',
+            transform: `translate(${pan.x}px,${pan.y}px) scale(${zoom})`,
+            visibility: loaded ? 'visible' : 'hidden',
+          }}
+        >
+          <canvas
+            ref={canvasRef}
+            style={{ display: 'block', imageRendering: zoom > 2 ? 'pixelated' : 'auto' }}
+          />
+        </div>
+
+        {loadError && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4">
+            <svg className="h-8 w-8 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+            </svg>
+            <p className="text-sm text-red-600 font-medium text-center dark:text-red-400">{loadError}</p>
+          </div>
+        )}
+
+        {!loaded && !loadError && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-indigo-600 border-t-transparent" />
+          </div>
+        )}
+
+      </div>
+
+      <p className="text-xs text-gray-400 text-center dark:text-gray-500">
+        {t('editor.hint')}
+      </p>
+    </div>
+  )
+}

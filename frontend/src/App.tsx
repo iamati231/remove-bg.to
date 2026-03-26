@@ -1,0 +1,709 @@
+import { useState, useCallback, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
+import i18n from 'i18next'
+import { useParams, useNavigate } from 'react-router-dom'
+import JSZip from 'jszip'
+import { DropZone } from './components/DropZone'
+import { FilePreview } from './components/FilePreview'
+import { LandingContent } from './components/LandingContent'
+import { ApiPage } from './pages/ApiPage'
+import { PricingPage } from './pages/PricingPage'
+import { VerifyPage } from './pages/VerifyPage'
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
+import { ResetPasswordPage } from './pages/ResetPasswordPage'
+import { AuthModal } from './components/AuthModal'
+import { PlansModal } from './components/PlansModal'
+import { useJobPolling } from './hooks/useJobPolling'
+import { useDarkMode } from './hooks/useDarkMode'
+import { useAuth } from './hooks/useAuth'
+import { createJob, getFileDownloadUrl, deleteJob, createCheckout, cancelSubscription } from './api'
+import { compositeAndExport, getExtension } from './utils/imageUtils'
+import type { OutputFormat } from './utils/imageUtils'
+import type { Job, LocalFile } from './types'
+import heic2any from 'heic2any'
+
+type AppState = 'idle' | 'submitting' | 'processing' | 'done'
+
+async function normalizeFile(file: File): Promise<File> {
+  const name = file.name.toLowerCase()
+  if (file.type === 'image/heic' || file.type === 'image/heif' || name.endsWith('.heic') || name.endsWith('.heif')) {
+    const blob = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.9 })
+    const converted = Array.isArray(blob) ? blob[0] : blob
+    return new File([converted], file.name.replace(/\.(heic|heif)$/i, '.jpg'), { type: 'image/jpeg' })
+  }
+  return file
+}
+
+const LANGUAGES = [
+  { code: 'de', label: 'DE', name: 'Deutsch' },
+  { code: 'en', label: 'EN', name: 'English' },
+  { code: 'fr', label: 'FR', name: 'Français' },
+  { code: 'es', label: 'ES', name: 'Español' },
+  { code: 'tr', label: 'TR', name: 'Türkçe' },
+]
+
+const OUTPUT_FORMATS: OutputFormat[] = ['png', 'webp', 'jpeg']
+
+export default function App() {
+  const { t } = useTranslation()
+  const [dark, setDark] = useDarkMode()
+  const { lang = 'de', '*': rest } = useParams<{ lang: string; '*': string }>()
+  const navigate = useNavigate()
+  const [langOpen, setLangOpen] = useState(false)
+
+  // Derive page from URL path
+  const segments = (rest ?? '').split('/').filter(Boolean)
+  const page = segments[0] ?? 'home'
+  const verifyToken = page === 'verify' ? segments[1] : undefined
+  const resetPasswordToken = page === 'reset-password' ? segments[1] : undefined
+
+  const [upgraded, setUpgraded] = useState(() => {
+    const params = new URLSearchParams(window.location.search)
+    return params.get('upgraded') === 'true'
+  })
+
+  const { user, loading: authLoading, login, logout, getToken } = useAuth()
+  const [showAuthModal, setShowAuthModal] = useState(false)
+  const [showPlansModal, setShowPlansModal] = useState(false)
+  const [authTab, setAuthTab] = useState<'login' | 'register'>('login')
+  const [checkoutLoading, setCheckoutLoading] = useState<'STARTER' | 'PRO' | null>(null)
+  const [hdCreditUsed, setHdCreditUsed] = useState(false)
+  const [cancelLoading, setCancelLoading] = useState(false)
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
+
+  const maxFilesPerJob = user?.maxFilesPerJob ?? 5
+  const maxSizeMb = user?.maxFileSizeMb ?? 5
+
+  // Sync lang with URL param
+  useEffect(() => {
+    if (lang && ['de', 'en', 'fr', 'es', 'tr'].includes(lang)) {
+      i18n.changeLanguage(lang)
+      localStorage.setItem('lang', lang)
+    }
+  }, [lang])
+
+  const handleLangChange = (code: string) => {
+    const currentSubPath = rest ? rest : ''
+    navigate(`/${code}${currentSubPath ? '/' + currentSubPath : ''}`, { replace: true })
+  }
+
+  const handleUpgrade = useCallback(async (plan: 'STARTER' | 'PRO') => {
+    const token = getToken()
+    if (!token) { setAuthTab('login'); setShowAuthModal(true); return }
+    setCheckoutLoading(plan)
+    try {
+      const url = await createCheckout(plan, token)
+      window.location.href = url
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Checkout failed')
+    } finally {
+      setCheckoutLoading(null)
+    }
+  }, [getToken])
+
+  const [localFiles, setLocalFiles] = useState<LocalFile[]>([])
+  const [job, setJob] = useState<Job | null>(null)
+  const [appState, setAppState] = useState<AppState>('idle')
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [editedImages, setEditedImages] = useState<Record<string, string>>({})
+  const [backgrounds, setBackgrounds] = useState<Record<string, string>>({})
+  const [zipLoading, setZipLoading] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+  const [outputFormat, setOutputFormat] = useState<OutputFormat>('png')
+
+  const handleSaveEdit = useCallback((fileId: string, dataUrl: string) => {
+    setEditedImages((prev) => ({ ...prev, [fileId]: dataUrl }))
+  }, [])
+
+  const handleSaveBackground = useCallback((fileId: string, bg: string) => {
+    setBackgrounds((prev) => ({ ...prev, [fileId]: bg }))
+  }, [])
+
+  const handleDownloadZip = useCallback(async () => {
+    if (!job) return
+    setZipLoading(true)
+    try {
+      const zip = new JSZip()
+      const ext = getExtension(outputFormat)
+      for (const jf of job.files) {
+        if (jf.status !== 'done') continue
+        const src = editedImages[jf.id] ?? getFileDownloadUrl(job.id, jf.id)
+        const bg = backgrounds[jf.id] ?? 'transparent'
+        const blob = await compositeAndExport(src, bg, outputFormat)
+        zip.file(jf.originalName.replace(/\.[^.]+$/, '') + '_no-bg.' + ext, blob)
+      }
+      const zipBlob = await zip.generateAsync({ type: 'blob' })
+      const url = URL.createObjectURL(zipBlob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'ergebnisse.zip'
+      a.click()
+      URL.revokeObjectURL(url)
+    } finally {
+      setZipLoading(false)
+    }
+  }, [job, editedImages, backgrounds, outputFormat])
+
+  const handleFiles = useCallback(async (files: File[]) => {
+    const normalized = await Promise.all(files.map(normalizeFile))
+    setLocalFiles((prev) => [
+      ...prev,
+      ...normalized.map((f) => ({ file: f, preview: URL.createObjectURL(f) })),
+    ].slice(0, maxFilesPerJob))
+  }, [maxFilesPerJob])
+
+  // Ctrl+V paste support
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      if (appState !== 'idle') return
+      const files = Array.from(e.clipboardData?.items ?? [])
+        .filter((item) => item.type.startsWith('image/'))
+        .map((item) => item.getAsFile())
+        .filter(Boolean) as File[]
+      if (files.length > 0) {
+        e.preventDefault()
+        handleFiles(files)
+      }
+    }
+    window.addEventListener('paste', handlePaste)
+    return () => window.removeEventListener('paste', handlePaste)
+  }, [appState, handleFiles])
+
+  const handleRemove = useCallback((index: number) => {
+    setLocalFiles((prev) => {
+      URL.revokeObjectURL(prev[index].preview)
+      return prev.filter((_, i) => i !== index)
+    })
+  }, [])
+
+  const handleJobUpdate = useCallback((updated: Job) => {
+    setJob(updated)
+    if (updated.files.every((f) => f.status === 'done' || f.status === 'error')) setAppState('done')
+  }, [])
+
+  useJobPolling(appState === 'processing' ? (job?.id ?? null) : null, handleJobUpdate)
+
+  const handleSubmit = async () => {
+    if (!localFiles.length) return
+    setSubmitError(null)
+    setUploadProgress(0)
+    setAppState('submitting')
+    try {
+      setJob(await createJob(localFiles.map((lf) => lf.file), setUploadProgress, getToken()))
+      setUploadProgress(null)
+      setAppState('processing')
+    } catch (err: unknown) {
+      setUploadProgress(null)
+      setAppState('idle')
+      // Check for monthly limit error (axios error with response data)
+      const axiosErr = err as { response?: { status?: number; data?: { error?: string } } }
+      if (
+        axiosErr?.response?.status === 429 ||
+        axiosErr?.response?.data?.error === 'MONTHLY_LIMIT_REACHED' ||
+        axiosErr?.response?.data?.error === 'DAILY_LIMIT_REACHED'
+      ) {
+        setShowPlansModal(true)
+      } else {
+        const message = err instanceof Error ? err.message : 'Unbekannter Fehler'
+        setSubmitError(message)
+      }
+    }
+  }
+
+  const handleReset = () => {
+    if (job) deleteJob(job.id).catch(() => {})
+    localFiles.forEach((lf) => URL.revokeObjectURL(lf.preview))
+    setLocalFiles([])
+    setJob(null)
+    setAppState('idle')
+    setSubmitError(null)
+    setEditedImages({})
+    setBackgrounds({})
+    setUploadProgress(null)
+    navigate(`/${lang}`)
+  }
+
+  const hasDoneFiles = job?.files.some((f) => f.status === 'done') ?? false
+
+  const formatLabel = (fmt: OutputFormat) => {
+    if (fmt === 'png') return t('actions.formatPng')
+    if (fmt === 'webp') return t('actions.formatWebp')
+    return t('actions.formatJpeg')
+  }
+
+  const isMainPage = page === 'home' || page === ''
+  const isPricingPage = page === 'pricing'
+  const isApiPage = page === 'api'
+  const isVerifyPage = page === 'verify'
+  const isForgotPasswordPage = page === 'forgot-password'
+  const isResetPasswordPage = page === 'reset-password'
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
+      {/* Header */}
+      <header className="border-b border-gray-100 bg-white/80 backdrop-blur-sm dark:bg-gray-900/80 dark:border-gray-700">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
+          <button onClick={() => navigate(`/${lang}`)} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600">
+              <svg className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <span className="hidden text-lg font-bold text-gray-900 dark:text-white sm:inline">remove-bg.to</span>
+            <span className="text-sm font-bold text-gray-900 dark:text-white sm:hidden">remove-bg.to</span>
+          </button>
+
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* Navigation */}
+            <nav className="hidden items-center gap-1 sm:flex">
+              <button
+                onClick={() => navigate(`/${lang}`)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  isMainPage ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
+                }`}
+              >
+                {t('nav.home')}
+              </button>
+              <button
+                onClick={() => navigate(`/${lang}/pricing`)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  isPricingPage ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
+                }`}
+              >
+                {t('nav.pricing')}
+              </button>
+              <button
+                onClick={() => navigate(`/${lang}/api`)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  isApiPage ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
+                }`}
+              >
+                {t('nav.api')}
+              </button>
+            </nav>
+
+            {/* Auth section */}
+            {!authLoading && (
+              user ? (
+                <div className="relative flex items-center gap-2">
+                  {/* User menu trigger */}
+                  <button
+                    onClick={() => setUserMenuOpen(!userMenuOpen)}
+                    className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors"
+                  >
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                      user.plan === 'PRO'
+                        ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300'
+                        : user.plan === 'STARTER'
+                        ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
+                        : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
+                    }`}>
+                      {user.plan === 'PRO' ? t('auth.proPlan') : user.plan === 'STARTER' ? t('auth.starterPlan') : t('auth.freePlan')}
+                    </span>
+                    <span className="hidden max-w-[120px] truncate sm:inline">{user.email}</span>
+                    <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+
+                  {/* Dropdown menu */}
+                  {userMenuOpen && (
+                    <div
+                      className="absolute right-0 top-full z-50 mt-1 w-52 rounded-xl border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800"
+                      onMouseLeave={() => setUserMenuOpen(false)}
+                    >
+                      {/* Account info */}
+                      <div className="border-b border-gray-100 px-3 py-2.5 dark:border-gray-700">
+                        <p className="truncate text-xs font-medium text-gray-900 dark:text-white">{user.email}</p>
+                        {user.plan === 'FREE' && user.monthlyImagesRemaining !== undefined && (
+                          <p className="mt-0.5 text-xs text-gray-400">{user.monthlyImagesRemaining} / 50 {t('api.remainingLabel').toLowerCase()}</p>
+                        )}
+                      </div>
+                      {/* Reset password */}
+                      <button
+                        onClick={() => { setUserMenuOpen(false); navigate(`/${lang}/forgot-password`) }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
+                      >
+                        <svg className="h-3.5 w-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                        </svg>
+                        {t('auth.forgotPasswordTitle')}
+                      </button>
+                      {/* Cancel subscription */}
+                      {user.plan !== 'FREE' && (
+                        <button
+                          onClick={async () => {
+                            setUserMenuOpen(false)
+                            if (!confirm(t('auth.cancelSubscriptionConfirm'))) return
+                            setCancelLoading(true)
+                            try {
+                              await cancelSubscription(getToken()!)
+                              alert(t('auth.cancelSubscriptionSuccess'))
+                            } catch {
+                              alert(t('auth.cancelSubscriptionError'))
+                            } finally {
+                              setCancelLoading(false)
+                            }
+                          }}
+                          disabled={cancelLoading}
+                          className="flex w-full items-center gap-2 px-3 py-2 text-xs text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
+                        >
+                          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                          </svg>
+                          {cancelLoading ? '…' : t('auth.cancelSubscription')}
+                        </button>
+                      )}
+                      {/* Logout */}
+                      <button
+                        onClick={() => { setUserMenuOpen(false); logout() }}
+                        className="flex w-full items-center gap-2 rounded-b-xl border-t border-gray-100 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
+                      >
+                        <svg className="h-3.5 w-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                        </svg>
+                        {t('auth.logout')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <button
+                  onClick={() => { setAuthTab('login'); setShowAuthModal(true) }}
+                  className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-400 dark:hover:bg-indigo-900/30 transition-colors"
+                >
+                  {t('auth.tabLogin')}
+                </button>
+              )
+            )}
+
+            {/* Language dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => setLangOpen(!langOpen)}
+                className="flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors"
+              >
+                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+                </svg>
+                {lang.toUpperCase()}
+                <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+              {langOpen && (
+                <div
+                  className="absolute right-0 top-full z-50 mt-1 w-28 rounded-xl border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800"
+                  onMouseLeave={() => setLangOpen(false)}
+                >
+                  {LANGUAGES.map((l) => (
+                    <button
+                      key={l.code}
+                      onClick={() => { handleLangChange(l.code); setLangOpen(false) }}
+                      className={`flex w-full items-center gap-2 px-3 py-2 text-xs font-medium transition-colors first:rounded-t-xl last:rounded-b-xl ${
+                        lang === l.code
+                          ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400'
+                          : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700'
+                      }`}
+                    >
+                      {l.label} — {l.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Dark mode toggle */}
+            <button
+              onClick={() => setDark(!dark)}
+              className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors"
+              title={dark ? 'Light mode' : 'Dark mode'}
+            >
+              {dark ? (
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                </svg>
+              ) : (
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                </svg>
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Email verification banner */}
+      {user && !user.emailVerified && (
+        <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
+          <div className="flex items-center justify-between rounded-xl border border-yellow-300 bg-yellow-50 px-4 py-3 dark:bg-yellow-900/20 dark:border-yellow-600">
+            <p className="text-sm font-medium text-yellow-800 dark:text-yellow-300">{t('auth.verifyEmailBanner')}</p>
+            <button
+              onClick={() => fetch('/api/v1/auth/resend-verification', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+                body: JSON.stringify({ lang }),
+              })}
+              className="ml-4 shrink-0 text-xs font-semibold text-yellow-700 hover:underline dark:text-yellow-400"
+            >
+              {t('auth.resendVerification')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {upgraded && isApiPage && (
+        <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+          <div className="flex items-center justify-between rounded-xl border border-green-200 bg-green-50 px-4 py-3 dark:bg-green-900/20 dark:border-green-700">
+            <p className="text-sm font-medium text-green-800 dark:text-green-300">
+              Your plan has been upgraded successfully! Your API key now has a higher limit.
+            </p>
+            <button onClick={() => setUpgraded(false)} className="ml-4 shrink-0 text-green-600 hover:text-green-800 dark:text-green-400">
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Verify page */}
+      {isVerifyPage && verifyToken && <VerifyPage token={verifyToken} lang={lang} />}
+
+      {/* Forgot password page */}
+      {isForgotPasswordPage && (
+        <ForgotPasswordPage lang={lang} onBack={() => { setAuthTab('login'); setShowAuthModal(true); navigate(`/${lang}`) }} />
+      )}
+
+      {/* Reset password page */}
+      {isResetPasswordPage && resetPasswordToken && (
+        <ResetPasswordPage token={resetPasswordToken} onBack={() => navigate(`/${lang}`)} />
+      )}
+
+      {/* API page */}
+      {isApiPage && <ApiPage />}
+
+      {/* Pricing page */}
+      {isPricingPage && (
+        <PricingPage
+          lang={lang}
+          isLoggedIn={!!user}
+          onLogin={() => { setAuthTab('login'); setShowAuthModal(true) }}
+          onCheckout={handleUpgrade}
+          checkoutLoading={checkoutLoading}
+        />
+      )}
+
+      {/* Upgrade banner for FREE users with files */}
+      {isMainPage && user && user.plan === 'FREE' && localFiles.length > 0 && (
+        <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
+          <div className="flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 dark:bg-indigo-900/20 dark:border-indigo-700">
+            <div>
+              <p className="text-sm font-medium text-indigo-800 dark:text-indigo-300">{t('auth.upgradeTitle')}</p>
+              <p className="text-xs text-indigo-600 dark:text-indigo-400">{t('auth.upgradeSubtitle')}</p>
+            </div>
+            <div className="flex gap-2 ml-4 shrink-0">
+              <button
+                onClick={() => handleUpgrade('STARTER')}
+                disabled={checkoutLoading !== null}
+                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors"
+              >
+                {checkoutLoading === 'STARTER' ? '…' : t('auth.upgradeBtnStarter')}
+              </button>
+              <button
+                onClick={() => handleUpgrade('PRO')}
+                disabled={checkoutLoading !== null}
+                className="rounded-lg bg-yellow-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-yellow-600 disabled:opacity-60 transition-colors"
+              >
+                {checkoutLoading === 'PRO' ? '…' : t('auth.upgradeBtnPro')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isMainPage && (
+        <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+          <div className="mb-10 text-center">
+            <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+              {t('hero.title')}
+            </h1>
+            <p className="mt-3 text-base text-gray-500 dark:text-gray-400 sm:text-lg">
+              {t('hero.subtitle', { max: 5 })}
+            </p>
+          </div>
+
+          {appState === 'idle' && (
+            <div className="mb-6">
+              <DropZone
+                onFiles={handleFiles}
+                currentCount={localFiles.length}
+                maxFilesAllowed={maxFilesPerJob}
+                maxSizeMb={maxSizeMb}
+                onLimitReached={() => setShowPlansModal(true)}
+              />
+            </div>
+          )}
+
+          {/* Upload progress bar */}
+          {appState === 'submitting' && uploadProgress !== null && (
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{t('actions.uploading')}</span>
+                <span className="text-xs font-medium text-indigo-600 dark:text-indigo-400">{uploadProgress}%</span>
+              </div>
+              <div className="w-full bg-gray-200 rounded-full h-2 dark:bg-gray-700">
+                <div
+                  className="bg-indigo-600 h-2 rounded-full transition-all duration-200"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {localFiles.length > 0 && (
+            <div className="mb-6">
+              <FilePreview
+                localFiles={localFiles}
+                jobFiles={job?.files}
+                jobId={job?.id}
+                onRemove={appState === 'idle' ? handleRemove : undefined}
+                editedImages={editedImages}
+                onSaveEdit={handleSaveEdit}
+                backgrounds={backgrounds}
+                onSaveBackground={handleSaveBackground}
+                outputFormat={outputFormat}
+                hdDownloadAvailable={!hdCreditUsed && (user?.hdDownloadAvailable ?? false)}
+                authToken={getToken()}
+                onHdCreditUsed={() => setHdCreditUsed(true)}
+              />
+            </div>
+          )}
+
+          {submitError && (
+            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:border-red-800 dark:text-red-300">
+              {submitError}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {/* Format selector */}
+            {(appState === 'idle' || appState === 'processing' || appState === 'done') && localFiles.length > 0 && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{t('actions.formatLabel')}</span>
+                <div className="flex rounded-lg border border-gray-200 dark:border-gray-600 overflow-hidden text-xs">
+                  {OUTPUT_FORMATS.map((fmt) => (
+                    <button
+                      key={fmt}
+                      onClick={() => setOutputFormat(fmt)}
+                      className={`px-2.5 py-1 font-medium transition-colors ${
+                        outputFormat === fmt
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700'
+                      }`}
+                    >
+                      {formatLabel(fmt)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {appState === 'idle' && localFiles.length > 0 && (
+              <button
+                onClick={handleSubmit}
+                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+              >
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                {t('actions.submit')}
+              </button>
+            )}
+
+            {appState === 'submitting' && (
+              <button disabled className="inline-flex items-center gap-2 rounded-xl bg-indigo-400 px-6 py-3 text-sm font-semibold text-white">
+                <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                </svg>
+                {t('actions.uploading')}
+              </button>
+            )}
+
+            {appState === 'processing' && (
+              <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                <svg className="h-4 w-4 animate-spin text-indigo-600" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                </svg>
+                {t('actions.processing')}
+              </div>
+            )}
+
+            {(appState === 'done' || appState === 'processing') && hasDoneFiles && job && (
+              <button
+                onClick={handleDownloadZip}
+                disabled={zipLoading}
+                className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-green-700 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+              >
+                {zipLoading ? (
+                  <>
+                    <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                    </svg>
+                    {t('actions.zipLoading')}
+                  </>
+                ) : (
+                  <>
+                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+                    </svg>
+                    {t('actions.downloadZip')}{Object.keys(editedImages).length > 0 && ' ✓'}
+                  </>
+                )}
+              </button>
+            )}
+
+            {(appState === 'done' || (appState === 'idle' && localFiles.length > 0)) && (
+              <button
+                onClick={handleReset}
+                className="rounded-xl border border-gray-300 bg-white px-5 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-400"
+              >
+                {t('actions.reset')}
+              </button>
+            )}
+          </div>
+        </main>
+      )}
+
+      {isMainPage && appState === 'idle' && localFiles.length === 0 && (
+        <LandingContent />
+      )}
+
+      <footer className="mt-16 border-t border-gray-100 py-6 text-center text-xs text-gray-400 dark:border-gray-700 dark:text-gray-500">
+        {t('footer.notice')}
+      </footer>
+
+      {showAuthModal && (
+        <AuthModal
+          initialTab={authTab}
+          onClose={() => setShowAuthModal(false)}
+          onSuccess={(token, userData) => { login(token, userData); setHdCreditUsed(false) }}
+          onForgotPassword={() => { setShowAuthModal(false); navigate(`/${lang}/forgot-password`) }}
+        />
+      )}
+
+      {showPlansModal && (
+        <PlansModal
+          onClose={() => setShowPlansModal(false)}
+          onLogin={() => { setShowPlansModal(false); setAuthTab('login'); setShowAuthModal(true) }}
+          onCheckout={async (plan) => { await handleUpgrade(plan) }}
+          checkoutLoading={checkoutLoading}
+          isLoggedIn={!!user}
+        />
+      )}
+    </div>
+  )
+}

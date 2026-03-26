@@ -1,0 +1,3 @@
+remove-bg.to {
+    reverse_proxy frontend:3000
+}

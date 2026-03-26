@@ -1,0 +1,285 @@
+package io.removebackground.api.service;
+
+import io.removebackground.api.model.Job;
+import io.removebackground.api.model.JobFile;
+import io.removebackground.api.model.JobFile.FileStatus;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import javax.imageio.ImageIO;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class JobService {
+
+    private final WorkerClient workerClient;
+    private final Map<String, Job> jobs = new ConcurrentHashMap<>();
+
+    private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
+            "image/png", "image/jpeg", "image/webp"
+    );
+
+    @Value("${app.jobs.max-files-per-job:5}")
+    private int maxFilesPerJob;
+
+    @Value("${app.jobs.ttl-minutes:30}")
+    private long ttlMinutes;
+
+    @Value("${app.storage.path:/tmp/rembg-storage}")
+    private String storagePath;
+
+    // -------------------------------------------------------------------------
+    // Create Job
+    // -------------------------------------------------------------------------
+
+    public Job createJob(List<MultipartFile> files, String quality) throws IOException {
+        validateFiles(files, quality);
+
+        String jobId = UUID.randomUUID().toString();
+        Path jobDir = Path.of(storagePath, jobId);
+        Files.createDirectories(jobDir.resolve("input"));
+        Files.createDirectories(jobDir.resolve("output"));
+
+        List<JobFile> jobFiles = new ArrayList<>();
+        for (MultipartFile mf : files) {
+            String fileId = UUID.randomUUID().toString();
+            String originalName = Objects.requireNonNullElse(mf.getOriginalFilename(), "image");
+            Path inputPath = jobDir.resolve("input").resolve(fileId + "_" + sanitize(originalName));
+            Files.write(inputPath, mf.getBytes());
+
+            JobFile jf = new JobFile(fileId, originalName, mf.getSize());
+            jf.setInputPath(inputPath);
+            jf.setOutputPath(jobDir.resolve("output").resolve(fileId + ".png"));
+            jobFiles.add(jf);
+        }
+
+        String resolvedQuality = (quality != null && !quality.isBlank()) ? quality : "free";
+        Job job = new Job(jobId, jobFiles, resolvedQuality);
+        jobs.put(jobId, job);
+        log.info("Created job {} with {} files [quality={}]", jobId, files.size(), resolvedQuality);
+
+        processJobAsync(job);
+        return job;
+    }
+
+    // -------------------------------------------------------------------------
+    // Async Processing
+    // -------------------------------------------------------------------------
+
+    private static final int MAX_RETRIES = 3;
+
+    @Async("jobExecutor")
+    public void processJobAsync(Job job) {
+        for (JobFile jf : job.getFiles()) {
+            jf.setStatus(FileStatus.PROCESSING);
+            try {
+                byte[] result = processWithRetry(jf, MAX_RETRIES, job.getQuality());
+                Files.write(jf.getOutputPath(), result);
+                jf.setStatus(FileStatus.DONE);
+                log.info("Job {} / file {} done", job.getId(), jf.getId());
+            } catch (Exception e) {
+                jf.setStatus(FileStatus.ERROR);
+                jf.setErrorMessage("Verarbeitung fehlgeschlagen nach " + MAX_RETRIES + " Versuchen.");
+                log.error("Job {} / file {} failed after {} retries: {}", job.getId(), jf.getId(), MAX_RETRIES, e.getMessage());
+            }
+        }
+    }
+
+    private byte[] processWithRetry(JobFile jf, int maxAttempts, String quality) throws Exception {
+        Exception last = null;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                return workerClient.processImage(jf.getInputPath(), jf.getOriginalName(), quality);
+            } catch (Exception e) {
+                last = e;
+                log.warn("Attempt {}/{} failed for file {}: {}", attempt, maxAttempts, jf.getId(), e.getMessage());
+                if (attempt < maxAttempts) {
+                    try {
+                        Thread.sleep(1000L * attempt);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            }
+        }
+        throw last;
+    }
+
+    // -------------------------------------------------------------------------
+    // Query
+    // -------------------------------------------------------------------------
+
+    public Optional<Job> getJob(String jobId) {
+        return Optional.ofNullable(jobs.get(jobId));
+    }
+
+    public Optional<JobFile> getJobFile(String jobId, String fileId) {
+        return getJob(jobId)
+                .flatMap(job -> job.getFiles().stream()
+                        .filter(f -> f.getId().equals(fileId))
+                        .findFirst());
+    }
+
+    public Optional<byte[]> getHdOutput(String jobId, String fileId) {
+        return getJobFile(jobId, fileId)
+                .filter(f -> f.getInputPath() != null && Files.exists(f.getInputPath()))
+                .map(f -> {
+                    // Serve from cache if available
+                    Path hdPath = Path.of(storagePath, jobId, "output", fileId + "_hd.png");
+                    if (Files.exists(hdPath)) {
+                        try {
+                            log.info("HD cache hit for {}/{}", jobId, fileId);
+                            return Files.readAllBytes(hdPath);
+                        } catch (IOException e) {
+                            log.warn("Could not read HD cache for {}/{}: {}", jobId, fileId, e.getMessage());
+                        }
+                    }
+                    try {
+                        byte[] result = workerClient.processImage(f.getInputPath(), f.getOriginalName(), "pro");
+                        try { Files.write(hdPath, result); } catch (IOException e) {
+                            log.warn("Could not cache HD result for {}/{}: {}", jobId, fileId, e.getMessage());
+                        }
+                        return result;
+                    } catch (Exception e) {
+                        log.error("HD re-process failed for {}/{}: {}", jobId, fileId, e.getMessage());
+                        throw new RuntimeException(e);
+                    }
+                });
+    }
+
+    public Optional<Path> getOutputPath(String jobId, String fileId) {
+        return getJob(jobId)
+                .flatMap(job -> job.getFiles().stream()
+                        .filter(f -> f.getId().equals(fileId) && f.getStatus() == FileStatus.DONE)
+                        .findFirst())
+                .map(JobFile::getOutputPath)
+                .filter(Files::exists);
+    }
+
+    public Optional<byte[]> buildZip(String jobId) throws IOException {
+        Job job = jobs.get(jobId);
+        if (job == null) return Optional.empty();
+
+        List<JobFile> doneFiles = job.getFiles().stream()
+                .filter(f -> f.getStatus() == FileStatus.DONE && Files.exists(f.getOutputPath()))
+                .toList();
+        if (doneFiles.isEmpty()) return Optional.empty();
+
+        java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(baos)) {
+            for (JobFile f : doneFiles) {
+                String baseName = f.getOriginalName().replaceAll("\\.[^.]+$", "");
+                zip.putNextEntry(new ZipEntry(baseName + "_no-bg.png"));
+                zip.write(Files.readAllBytes(f.getOutputPath()));
+                zip.closeEntry();
+            }
+        }
+        return Optional.of(baos.toByteArray());
+    }
+
+    // -------------------------------------------------------------------------
+    // Delete
+    // -------------------------------------------------------------------------
+
+    public boolean deleteJob(String jobId) {
+        Job job = jobs.remove(jobId);
+        if (job == null) return false;
+        deleteJobFiles(jobId);
+        return true;
+    }
+
+    // -------------------------------------------------------------------------
+    // TTL Cleanup
+    // -------------------------------------------------------------------------
+
+    @Scheduled(fixedDelayString = "PT5M")
+    public void cleanupExpiredJobs() {
+        List<String> expired = jobs.entrySet().stream()
+                .filter(e -> e.getValue().isExpired(ttlMinutes))
+                .map(Map.Entry::getKey)
+                .toList();
+
+        expired.forEach(id -> {
+            jobs.remove(id);
+            deleteJobFiles(id);
+            log.info("Cleaned up expired job {}", id);
+        });
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
+
+    private static long maxBytesForQuality(String quality) {
+        return switch (quality == null ? "free" : quality.toLowerCase()) {
+            case "pro"     -> 50L * 1024 * 1024;
+            case "starter" -> 15L * 1024 * 1024;
+            default        ->  5L * 1024 * 1024;
+        };
+    }
+
+    private void validateFiles(List<MultipartFile> files, String quality) {
+        if (files == null || files.isEmpty()) {
+            throw new IllegalArgumentException("Mindestens eine Datei erforderlich.");
+        }
+        if (files.size() > maxFilesPerJob) {
+            throw new IllegalArgumentException(
+                    "Maximal " + maxFilesPerJob + " Dateien pro Job erlaubt.");
+        }
+        long maxBytes = maxBytesForQuality(quality);
+        for (MultipartFile file : files) {
+            String ct = file.getContentType();
+            if (ct == null || !ALLOWED_CONTENT_TYPES.contains(ct)) {
+                throw new IllegalArgumentException(
+                        "Nicht erlaubter Dateityp: " + ct + ". Erlaubt: PNG, JPG, WebP.");
+            }
+            if (file.getSize() > maxBytes) {
+                throw new IllegalArgumentException(
+                        "Datei " + file.getOriginalFilename() + " überschreitet " + (maxBytes / 1024 / 1024) + " MB.");
+            }
+            // Verify the bytes are actually a valid image
+            try {
+                if (ImageIO.read(new ByteArrayInputStream(file.getBytes())) == null) {
+                    throw new IllegalArgumentException(
+                            "Datei " + file.getOriginalFilename() + " ist kein lesbares Bild.");
+                }
+            } catch (IOException e) {
+                throw new IllegalArgumentException(
+                        "Datei " + file.getOriginalFilename() + " konnte nicht gelesen werden.");
+            }
+        }
+    }
+
+    private void deleteJobFiles(String jobId) {
+        Path jobDir = Path.of(storagePath, jobId);
+        try {
+            if (Files.exists(jobDir)) {
+                try (var walk = Files.walk(jobDir)) {
+                    walk.sorted(Comparator.reverseOrder())
+                            .map(Path::toFile)
+                            .forEach(java.io.File::delete);
+                }
+            }
+        } catch (IOException e) {
+            log.warn("Could not delete job directory {}: {}", jobDir, e.getMessage());
+        }
+    }
+
+    private String sanitize(String name) {
+        return name.replaceAll("[^a-zA-Z0-9._-]", "_");
+    }
+}
