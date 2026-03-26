@@ -32,7 +32,7 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include', // ensures Set-Cookie from server is stored by the browser
+        credentials: 'include',
         body: JSON.stringify({ email, password, lang: localStorage.getItem('lang') || 'de' }),
       })
       const data = await res.json()

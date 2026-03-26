@@ -91,14 +91,14 @@ export default function App() {
     if (!user) { setAuthTab('login'); setShowAuthModal(true); return }
     setCheckoutLoading(plan)
     try {
-      const url = await createCheckout(plan)
+      const url = await createCheckout(plan, getToken())
       window.location.href = url
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Checkout failed')
     } finally {
       setCheckoutLoading(null)
     }
-  }, [user])
+  }, [getToken, user])
 
   const [localFiles, setLocalFiles] = useState<LocalFile[]>([])
   const [job, setJob] = useState<Job | null>(null)
@@ -336,7 +336,7 @@ export default function App() {
                             if (!confirm(t('auth.cancelSubscriptionConfirm'))) return
                             setCancelLoading(true)
                             try {
-                              await cancelSubscription()
+                              await cancelSubscription(getToken())
                               alert(t('auth.cancelSubscriptionSuccess'))
                             } catch {
                               alert(t('auth.cancelSubscriptionError'))
@@ -440,8 +440,8 @@ export default function App() {
             <button
               onClick={() => fetch('/api/v1/auth/resend-verification', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ lang }),
               })}
               className="ml-4 shrink-0 text-xs font-semibold text-yellow-700 hover:underline dark:text-yellow-400"

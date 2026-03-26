@@ -17,7 +17,7 @@ export function useAuth() {
   const fetchMe = useCallback(async () => {
     try {
       const res = await fetch('/api/v1/auth/me', {
-        credentials: 'include', // sends HttpOnly cookie automatically
+        credentials: 'include',
       })
       if (!res.ok) { setUser(null); return }
       const data = await res.json()
@@ -33,7 +33,6 @@ export function useAuth() {
   }, [fetchMe])
 
   const login = useCallback((userData: AuthUser) => {
-    // Cookie is already set by the server response; just update local state
     setUser(userData)
   }, [])
 
@@ -43,9 +42,13 @@ export function useAuth() {
         method: 'POST',
         credentials: 'include',
       })
-    } catch { /* ignore network errors on logout */ }
+    } catch {
+      // ignore network errors on logout cleanup
+    }
     setUser(null)
   }, [])
 
-  return { user, loading, login, logout }
+  const getToken = useCallback(() => null, [])
+
+  return { user, loading, login, logout, getToken }
 }

@@ -1,6 +1,7 @@
 package io.removebackground.api.security;
 
 import io.removebackground.api.service.UserService;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
@@ -23,6 +24,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
     private final UserService userService;
+    private static final String COOKIE_NAME = "auth_token";
 
     @Override
     protected void doFilterInternal(
@@ -30,30 +32,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             @NonNull HttpServletResponse response,
             @NonNull FilterChain chain) throws ServletException, IOException {
 
-        // 1. Try HttpOnly cookie first (browser clients)
-        String token = null;
-        Cookie[] cookies = request.getCookies();
-        if (cookies != null) {
-            for (Cookie c : cookies) {
-                if ("auth_token".equals(c.getName())) {
-                    token = c.getValue();
-                    break;
-                }
-            }
+        String token = resolveToken(request);
+        if (token == null || token.isBlank()) {
+            chain.doFilter(request, response);
+            return;
         }
-
-        // 2. Fallback to Authorization: Bearer header (API clients / SDK — rmbg_ keys handled by ApiV2 filter)
-        if (token == null) {
-            String header = request.getHeader("Authorization");
-            if (header != null && header.startsWith("Bearer ")) {
-                String candidate = header.substring(7).trim();
-                if (!candidate.startsWith("rmbg_")) {
-                    token = candidate;
-                }
-            }
-        }
-
-        if (token == null) {
+        // Skip API v2 keys (they start with "rmbg_")
+        if (token.startsWith("rmbg_")) {
             chain.doFilter(request, response);
             return;
         }
@@ -68,5 +53,20 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
 
         chain.doFilter(request, response);
+    }
+
+    private String resolveToken(HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        if (header != null && header.startsWith("Bearer ")) {
+            return header.substring(7).trim();
+        }
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) return null;
+        for (Cookie cookie : cookies) {
+            if (COOKIE_NAME.equals(cookie.getName())) {
+                return cookie.getValue();
+            }
+        }
+        return null;
     }
 }
