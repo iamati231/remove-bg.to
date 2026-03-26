@@ -1,12 +1,12 @@
 spring:
   servlet:
     multipart:
-      max-file-size: 25MB
-      max-request-size: 125MB
+      max-file-size: 50MB
+      max-request-size: 500MB
   jpa:
     database-platform: org.hibernate.community.dialect.SQLiteDialect
     hibernate:
-      ddl-auto: update
+      ddl-auto: ${APP_JPA_DDL_AUTO:update}
     show-sql: false
     open-in-view: false
   mail:
@@ -30,10 +30,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info
   endpoint:
     health:
-      show-details: always
+      show-details: when_authorized
 
 app:
   jwt:
@@ -57,11 +57,17 @@ app:
   email-verification:
     enabled: ${EMAIL_VERIFICATION_ENABLED:true}
     base-url: ${APP_BASE_URL:http://localhost:5173}
+  security:
+    allowed-origins: ${APP_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+    trusted-proxies: ${APP_TRUSTED_PROXIES:127.0.0.1,::1}
+    swagger-enabled: ${APP_SWAGGER_ENABLED:false}
 
 springdoc:
   api-docs:
+    enabled: ${APP_SWAGGER_ENABLED:false}
     path: /v3/api-docs
   swagger-ui:
+    enabled: ${APP_SWAGGER_ENABLED:false}
     path: /swagger-ui.html
     operationsSorter: alpha
 

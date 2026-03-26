@@ -32,6 +32,8 @@ services:
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
       - STRIPE_STARTER_PRICE_ID=${STRIPE_STARTER_PRICE_ID:-}
       - STRIPE_PRO_PRICE_ID=${STRIPE_PRO_PRICE_ID:-}
+      - APP_JPA_DDL_AUTO=validate
+      - APP_SWAGGER_ENABLED=false
     volumes:
       - storage:/tmp/rembg-storage
     healthcheck:

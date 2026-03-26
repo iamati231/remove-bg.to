@@ -1,8 +1,10 @@
 package io.removebackground.api.filter;
 
+import io.removebackground.api.service.ClientIpService;
 import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -12,7 +14,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * Limits job creation to 20 requests per IP per hour.
  */
 @Component
+@RequiredArgsConstructor
 public class RateLimitFilter implements Filter {
+
+    private final ClientIpService clientIpService;
 
     private static final int MAX_REQUESTS = 20;
     private static final long WINDOW_MS = 60 * 60 * 1000L; // 1 hour
@@ -30,7 +35,7 @@ public class RateLimitFilter implements Filter {
         if ("POST".equalsIgnoreCase(httpReq.getMethod())
                 && httpReq.getRequestURI().contains("/api/v1/jobs")) {
 
-            String ip = getClientIp(httpReq);
+            String ip = clientIpService.resolve(httpReq);
             if (!isAllowed(ip)) {
                 httpRes.setStatus(429);
                 httpRes.setContentType("application/json;charset=UTF-8");
@@ -57,13 +62,5 @@ public class RateLimitFilter implements Filter {
             slots[oldestIdx] = now;
             return true;
         }
-    }
-
-    private String getClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 }

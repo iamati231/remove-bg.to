@@ -2,6 +2,7 @@ package io.removebackground.api.controller;
 
 import io.removebackground.api.model.User;
 import io.removebackground.api.security.JwtUtil;
+import io.removebackground.api.service.ClientIpService;
 import io.removebackground.api.service.LoginAttemptService;
 import io.removebackground.api.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,7 +13,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -22,6 +22,7 @@ public class AuthController {
     private final UserService userService;
     private final JwtUtil jwtUtil;
     private final LoginAttemptService loginAttemptService;
+    private final ClientIpService clientIpService;
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody Map<String, String> body, HttpServletRequest request) {
@@ -32,8 +33,7 @@ public class AuthController {
             return ResponseEntity.badRequest().body(Map.of("error", "INVALID_INPUT"));
         }
 
-        String ip = Optional.ofNullable(request.getHeader("X-Forwarded-For"))
-                .map(h -> h.split(",")[0].trim()).orElse(request.getRemoteAddr());
+        String ip = clientIpService.resolve(request);
         if (loginAttemptService.isBlocked(ip)) {
             return ResponseEntity.status(429).body(Map.of("error", "TOO_MANY_ATTEMPTS"));
         }
@@ -56,8 +56,7 @@ public class AuthController {
             return ResponseEntity.badRequest().body(Map.of("error", "INVALID_INPUT"));
         }
 
-        String ip = Optional.ofNullable(request.getHeader("X-Forwarded-For"))
-                .map(h -> h.split(",")[0].trim()).orElse(request.getRemoteAddr());
+        String ip = clientIpService.resolve(request);
         if (loginAttemptService.isBlocked(ip)) {
             return ResponseEntity.status(429).body(Map.of("error", "TOO_MANY_ATTEMPTS"));
         }

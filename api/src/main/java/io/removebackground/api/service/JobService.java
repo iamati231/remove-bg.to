@@ -32,9 +32,6 @@ public class JobService {
             "image/png", "image/jpeg", "image/webp"
     );
 
-    @Value("${app.jobs.max-files-per-job:5}")
-    private int maxFilesPerJob;
-
     @Value("${app.jobs.ttl-minutes:30}")
     private long ttlMinutes;
 
@@ -232,13 +229,21 @@ public class JobService {
         };
     }
 
+    private static int maxFilesForQuality(String quality) {
+        return switch (quality == null ? "free" : quality.toLowerCase()) {
+            case "pro" -> 10;
+            default -> 5; // free + starter
+        };
+    }
+
     private void validateFiles(List<MultipartFile> files, String quality) {
         if (files == null || files.isEmpty()) {
             throw new IllegalArgumentException("Mindestens eine Datei erforderlich.");
         }
-        if (files.size() > maxFilesPerJob) {
+        int maxFiles = maxFilesForQuality(quality);
+        if (files.size() > maxFiles) {
             throw new IllegalArgumentException(
-                    "Maximal " + maxFilesPerJob + " Dateien pro Job erlaubt.");
+                    "Maximal " + maxFiles + " Dateien pro Job erlaubt.");
         }
         long maxBytes = maxBytesForQuality(quality);
         for (MultipartFile file : files) {
