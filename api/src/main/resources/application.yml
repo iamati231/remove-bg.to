@@ -1,8 +1,8 @@
 spring:
   servlet:
     multipart:
-      max-file-size: 25MB
-      max-request-size: 125MB
+      max-file-size: 50MB
+      max-request-size: 500MB
   jpa:
     database-platform: org.hibernate.community.dialect.SQLiteDialect
     hibernate:
@@ -64,8 +64,6 @@ app:
     allowed-origins: ${APP_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
     trusted-proxies: ${APP_TRUSTED_PROXIES:127.0.0.1,::1}
     swagger-enabled: ${APP_SWAGGER_ENABLED:false}
-  cookie:
-    secure: ${APP_COOKIE_SECURE:false}
 
 springdoc:
   api-docs:

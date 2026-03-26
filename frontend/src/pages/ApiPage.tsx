@@ -1,6 +1,7 @@
 // Documentation sections are in English (industry standard for API docs).
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../hooks/useAuth'
 
 const API_BASE = '/api'
 
@@ -467,11 +468,18 @@ URLSession.shared.dataTask(with: request) { data, _, _ in
 }
 
 const LANGS = Object.keys(EXAMPLES)
+const OUTPUT_FORMATS = [
+  { format: 'PNG', transparency: 'api.formatYes', fileSize: 'api.formatSizeLarge', bestFor: 'api.formatPngBest' },
+  { format: 'WebP', transparency: 'api.formatYes', fileSize: 'api.formatSizeSmall', bestFor: 'api.formatWebpBest' },
+  { format: 'JPG', transparency: 'api.formatNo', fileSize: 'api.formatSizeSmallest', bestFor: 'api.formatJpgBest' },
+  { format: 'ZIP', transparency: 'api.formatNo', fileSize: 'api.formatSizeVaries', bestFor: 'api.formatZipBest' },
+]
 
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export function ApiPage() {
   const { t } = useTranslation()
+  const { user } = useAuth()
 
   const [email, setEmail] = useState('')
   const [apiKey, setApiKey] = useState('')
@@ -563,11 +571,23 @@ export function ApiPage() {
 
       {/* ── 2. API Key section ── */}
       <section id="register-section" className="mb-14 space-y-6">
-        {/* Free plan info banner */}
-        <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-600 px-5 py-4 mb-6">
-          <p className="font-semibold text-amber-800 dark:text-amber-300 mb-1">{t('api.noApiAccess')} — Free Plan</p>
-          <p className="text-sm text-amber-700 dark:text-amber-400">{t('api.freeNoApiDesc')}</p>
-        </div>
+        {/* Plan info banner */}
+        {user?.plan === 'FREE' ? (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-600 px-5 py-4 mb-6">
+            <p className="font-semibold text-amber-800 dark:text-amber-300 mb-1">{t('api.noApiAccess')} — Free Plan</p>
+            <p className="text-sm text-amber-700 dark:text-amber-400">{t('api.freeNoApiDesc')}</p>
+          </div>
+        ) : user ? (
+          <div className="rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-900/20 dark:border-emerald-600 px-5 py-4 mb-6">
+            <p className="font-semibold text-emerald-800 dark:text-emerald-300 mb-1">{t('api.apiAccessEnabled')} — {user.plan}</p>
+            <p className="text-sm text-emerald-700 dark:text-emerald-400">{t('api.apiAccessEnabledDesc')}</p>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-blue-300 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-600 px-5 py-4 mb-6">
+            <p className="font-semibold text-blue-800 dark:text-blue-300 mb-1">{t('api.signInCheckAccess')}</p>
+            <p className="text-sm text-blue-700 dark:text-blue-400">{t('api.signInCheckAccessDesc')}</p>
+          </div>
+        )}
 
         {/* Register */}
         <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:bg-gray-800 dark:border-gray-700">
@@ -667,54 +687,30 @@ export function ApiPage() {
         </div>
       </section>
 
-      {/* ── 3. API Reference (Swagger-style) ── */}
-      <section className="mb-14">
-        <SectionHeader>{t('api.endpointSectionTitle')}</SectionHeader>
-        <SwaggerEndpoint t={t} />
-      </section>
-
-
-      {/* ── 4. Output formats ── */}
+      {/* ── 3. Output formats ── */}
       <section className="mb-14">
         <SectionHeader>{t('api.formatsSectionTitle')}</SectionHeader>
         <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">{t('api.formatsNote')}</p>
-        <div className="rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50 dark:bg-gray-900/40 text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide">
-                <th className="px-4 py-3 text-left">{t('api.formatFormat')}</th>
-                <th className="px-4 py-3 text-left">{t('api.formatTransparency')}</th>
-                <th className="px-4 py-3 text-left">{t('api.formatFileSize')}</th>
-                <th className="px-4 py-3 text-left hidden sm:table-cell">{t('api.formatBestFor')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-              {[
-                { fmt: 'PNG',  param: 'png',  transparency: t('api.formatYes'), size: t('api.formatSizeLarge'),    best: t('api.formatPngBest'),  bg: '' },
-                { fmt: 'JPEG', param: 'jpeg', transparency: t('api.formatNo'),  size: t('api.formatSizeSmall'),    best: t('api.formatJpgBest'),  bg: '' },
-                { fmt: 'WebP', param: 'webp', transparency: t('api.formatYes'), size: t('api.formatSizeSmallest'), best: t('api.formatWebpBest'), bg: '' },
-              ].map(row => (
-                <tr key={row.fmt} className="bg-white dark:bg-gray-800">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-gray-900 dark:text-white">{row.fmt}</span>
-                      <code className="rounded bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 text-xs text-gray-500 dark:text-gray-400">{row.param}</code>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{row.transparency}</td>
-                  <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{row.size}</td>
-                  <td className="px-4 py-3 text-gray-600 dark:text-gray-400 hidden sm:table-cell">{row.best}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-700">
+          <div className="grid grid-cols-4 gap-2 border-b border-gray-200 bg-gray-50 px-4 py-2.5 text-xs font-semibold text-gray-600 dark:bg-gray-900/40 dark:border-gray-700 dark:text-gray-300">
+            <span>{t('api.formatFormat')}</span>
+            <span>{t('api.formatTransparency')}</span>
+            <span>{t('api.formatFileSize')}</span>
+            <span>{t('api.formatBestFor')}</span>
+          </div>
+          {OUTPUT_FORMATS.map((f, idx) => (
+            <div key={f.format} className={`grid grid-cols-4 gap-2 px-4 py-3 text-sm ${idx > 0 ? 'border-t border-gray-200 dark:border-gray-700' : ''} bg-white dark:bg-gray-800`}>
+              <span className="font-mono font-semibold text-gray-900 dark:text-gray-100">{f.format}</span>
+              <span className="text-gray-600 dark:text-gray-300">{t(f.transparency)}</span>
+              <span className="text-gray-600 dark:text-gray-300">{t(f.fileSize)}</span>
+              <span className="text-gray-600 dark:text-gray-300">{t(f.bestFor)}</span>
+            </div>
+          ))}
         </div>
-        <p className="mt-3 text-xs text-gray-400 dark:text-gray-500">
-          {t('api.paramEither')}
-        </p>
       </section>
 
-      {/* ── 6. Code examples ── */}
+
+      {/* ── 4. Code examples ── */}
       <section className="mb-14">
         <SectionHeader>{t('api.codeExamplesSectionTitle')}</SectionHeader>
 
@@ -767,7 +763,7 @@ export function ApiPage() {
         />
       </section>
 
-      {/* ── 7. Rate limits & error codes ── */}
+      {/* ── 5. Rate limits & error codes ── */}
       <section className="mb-14">
         <SectionHeader>{t('api.rateLimitsSectionTitle')}</SectionHeader>
         <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
@@ -789,6 +785,12 @@ export function ApiPage() {
             onCopy={copyToClipboard}
           />
         </div>
+      </section>
+
+      {/* ── 6. API Reference (Swagger-style) ── */}
+      <section className="mb-14">
+        <SectionHeader>{t('api.endpointSectionTitle')}</SectionHeader>
+        <SwaggerEndpoint t={t} />
       </section>
 
     </div>

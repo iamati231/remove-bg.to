@@ -35,7 +35,6 @@ services:
       - STRIPE_PRO_PRICE_ID=${STRIPE_PRO_PRICE_ID:-}
       - APP_JPA_DDL_AUTO=validate
       - APP_SWAGGER_ENABLED=false
-      - APP_COOKIE_SECURE=true
     volumes:
       - storage:/tmp/rembg-storage
     healthcheck:

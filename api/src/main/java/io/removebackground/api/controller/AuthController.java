@@ -29,12 +29,6 @@ public class AuthController {
     private final LoginAttemptService loginAttemptService;
     private final ClientIpService clientIpService;
 
-    @Value("${app.jwt.expiry-days:30}")
-    private int expiryDays;
-
-    @Value("${app.cookie.secure:false}")
-    private boolean secureCookie;
-
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody Map<String, String> body,
                                       HttpServletRequest request,
