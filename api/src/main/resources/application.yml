@@ -24,7 +24,9 @@ spring:
 server:
   port: 8080
   error:
-    include-message: always
+    include-message: never
+    include-stacktrace: never
+    include-exception: false
 
 management:
   endpoints:
@@ -45,6 +47,7 @@ app:
     cookie-domain: ${JWT_COOKIE_DOMAIN:}
   worker:
     url: ${WORKER_URL:http://localhost:5000}
+    secret: ${WORKER_SECRET:}
     timeout-seconds: 120
   jobs:
     max-files-per-job: 5

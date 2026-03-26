@@ -18,7 +18,6 @@ interface Props {
   onSaveBackground?: (fileId: string, bg: string) => void
   outputFormat?: OutputFormat
   hdDownloadAvailable?: boolean
-  authToken?: string | null
   onHdCreditUsed?: () => void
 }
 
@@ -44,7 +43,6 @@ export function FilePreview({
   onSaveBackground,
   outputFormat = 'png',
   hdDownloadAvailable,
-  authToken,
   onHdCreditUsed,
 }: Props) {
   const { t } = useTranslation()
@@ -106,10 +104,10 @@ export function FilePreview({
   }
 
   const handleHdDownload = async (i: number, lf: LocalFile, jf: JobFile) => {
-    if (!jobId || !authToken || hdDownloading !== null) return
+    if (!jobId || hdDownloading !== null) return
     setHdDownloading(i)
     try {
-      const blob = await hdDownloadFile(jobId, jf.id, authToken)
+      const blob = await hdDownloadFile(jobId, jf.id)
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -247,7 +245,7 @@ export function FilePreview({
                   </button>
                 </div>
               )}
-              {isDone && jobId && jf && hdDownloadAvailable && authToken && (
+              {isDone && jobId && jf && hdDownloadAvailable && (
                 <button
                   onClick={() => handleHdDownload(i, lf, jf)}
                   disabled={hdDownloading !== null}

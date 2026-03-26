@@ -23,6 +23,9 @@ public class WorkerClient {
     @Value("${app.worker.url}")
     private String workerUrl;
 
+    @Value("${app.worker.secret:}")
+    private String workerSecret;
+
     /**
      * Sends an image file to the rembg worker and returns the processed PNG bytes.
      */
@@ -40,6 +43,9 @@ public class WorkerClient {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        if (workerSecret != null && !workerSecret.isBlank()) {
+            headers.set("X-Worker-Secret", workerSecret);
+        }
 
         HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
 

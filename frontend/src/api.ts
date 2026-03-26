@@ -3,10 +3,12 @@ import type { Job } from './types'
 
 const BASE = '/api/v1'
 
+// Global axios instance — always sends HttpOnly cookie
+const api = axios.create({ withCredentials: true })
+
 export async function createJob(
   files: File[],
   onUploadProgress?: (percent: number) => void,
-  token?: string | null,
 ): Promise<Job> {
   const form = new FormData()
   files.forEach((f) => form.append('files', f))
@@ -25,7 +27,7 @@ export async function createJob(
 }
 
 export async function getJob(jobId: string): Promise<Job> {
-  const { data } = await axios.get<Job>(`${BASE}/jobs/${jobId}`)
+  const { data } = await api.get<Job>(`${BASE}/jobs/${jobId}`)
   return data
 }
 
@@ -38,7 +40,7 @@ export function getArchiveUrl(jobId: string): string {
 }
 
 export async function deleteJob(jobId: string): Promise<void> {
-  await axios.delete(`${BASE}/jobs/${jobId}`)
+  await api.delete(`${BASE}/jobs/${jobId}`)
 }
 
 export async function hdDownloadFile(jobId: string, fileId: string, token?: string | null): Promise<Blob> {

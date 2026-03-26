@@ -62,7 +62,7 @@ export default function App() {
     return params.get('upgraded') === 'true'
   })
 
-  const { user, loading: authLoading, login, logout, getToken } = useAuth()
+  const { user, loading: authLoading, login, logout } = useAuth()
   const [showAuthModal, setShowAuthModal] = useState(false)
   const [showPlansModal, setShowPlansModal] = useState(false)
   const [authTab, setAuthTab] = useState<'login' | 'register'>('login')
@@ -188,7 +188,7 @@ export default function App() {
     setUploadProgress(0)
     setAppState('submitting')
     try {
-      setJob(await createJob(localFiles.map((lf) => lf.file), setUploadProgress, getToken()))
+      setJob(await createJob(localFiles.map((lf) => lf.file), setUploadProgress))
       setUploadProgress(null)
       setAppState('processing')
     } catch (err: unknown) {
@@ -574,7 +574,6 @@ export default function App() {
                 onSaveBackground={handleSaveBackground}
                 outputFormat={outputFormat}
                 hdDownloadAvailable={!hdCreditUsed && (user?.hdDownloadAvailable ?? false)}
-                authToken={getToken()}
                 onHdCreditUsed={() => setHdCreditUsed(true)}
               />
             </div>

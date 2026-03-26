@@ -27,6 +27,7 @@ export function useAuth() {
     }
   }, [])
 
+  // Check session on mount — cookie is sent automatically by the browser
   useEffect(() => {
     fetchMe().finally(() => setLoading(false))
   }, [fetchMe])

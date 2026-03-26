@@ -1,17 +1,31 @@
 import io
 import os
 import logging
-from fastapi import FastAPI, File, UploadFile, HTTPException
+import secrets
+from fastapi import FastAPI, File, UploadFile, HTTPException, Header
 from fastapi.responses import Response
+from typing import Optional
 from PIL import Image
 import rembg
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="rembg Worker", version="1.0.0")
+app = FastAPI(title="rembg Worker", version="1.0.0", docs_url=None, redoc_url=None)
 
 MODEL_NAME = os.getenv("MODEL_NAME", "birefnet-general")
+WORKER_SECRET = os.getenv("WORKER_SECRET", "")
+
+if not WORKER_SECRET:
+    logger.warning("WORKER_SECRET is not set — worker accepts requests from any caller!")
+
+
+def verify_secret(x_worker_secret: Optional[str]) -> None:
+    """Validate the shared secret. No-op when WORKER_SECRET is not configured (dev mode)."""
+    if not WORKER_SECRET:
+        return
+    if not x_worker_secret or not secrets.compare_digest(WORKER_SECRET, x_worker_secret):
+        raise HTTPException(status_code=401, detail="Unauthorized")
 
 # Reuse session for better performance
 _session = None
@@ -46,8 +60,10 @@ def health():
 async def process_image(
     file: UploadFile = File(...),
     quality: str = "free",   # "free" = compressed/resized | "pro" = original resolution
+    x_worker_secret: Optional[str] = Header(default=None),
 ):
     """Remove background from an uploaded image. Returns transparent PNG bytes."""
+    verify_secret(x_worker_secret)
     logger.info(f"Processing file: {file.filename}, content_type: {file.content_type}, quality: {quality}")
 
     try:
