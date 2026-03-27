@@ -42,17 +42,31 @@ public class JobController {
 
         // Enforce rate limits
         if (auth == null) {
-            // Anonymous user: check IP limit
+            // Anonymous user: FREE plan rules — max 1 file per job
+            if (files.size() > 1) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "error", "MAX_FILES_PER_JOB_EXCEEDED",
+                        "limit", 1,
+                        "plan",  "FREE"));
+            }
             if (ipRateLimitService.isLimitReached(ip)) {
                 return ResponseEntity.status(429).body(Map.of(
                         "error", "DAILY_LIMIT_REACHED",
                         "timestamp", Instant.now().toString()));
             }
         } else {
-            // Logged-in FREE user: check monthly image limit
+            // Logged-in user: enforce max files per job and monthly request limit
             var userOpt = userService.findByEmail(auth.getName());
-            if (userOpt.isPresent() && userOpt.get().getPlan() == io.removebackground.api.model.User.Plan.FREE) {
-                if (userService.getMonthlyImagesRemaining(auth.getName()) < files.size()) {
+            if (userOpt.isPresent()) {
+                var u = userOpt.get();
+                int maxFiles = u.getPlan().maxFilesPerJob();
+                if (files.size() > maxFiles) {
+                    return ResponseEntity.badRequest().body(Map.of(
+                            "error", "MAX_FILES_PER_JOB_EXCEEDED",
+                            "limit", maxFiles,
+                            "plan",  u.getPlan().name()));
+                }
+                if (userService.getMonthlyImagesRemaining(auth.getName()) <= 0) {
                     return ResponseEntity.status(429).body(Map.of(
                             "error", "MONTHLY_LIMIT_REACHED",
                             "timestamp", Instant.now().toString()));
@@ -73,7 +87,7 @@ public class JobController {
             if (auth == null) {
                 ipRateLimitService.increment(ip, files.size());
             } else {
-                userService.incrementMonthlyImageCount(auth.getName(), files.size());
+                userService.incrementMonthlyImageCount(auth.getName(), files.size(), "UI");
             }
 
             return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(job));
@@ -82,7 +96,7 @@ public class JobController {
         } catch (IOException e) {
             log.error("Failed to create job", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(errorBody("Interner Fehler beim Speichern der Dateien."));
+                    .body(errorBody("FILE_SAVE_ERROR"));
         }
     }
 
@@ -167,7 +181,7 @@ public class JobController {
                         return ResponseEntity.notFound().build();
                     });
         } catch (Exception e) {
-            log.error("HD download error for {}/{}: {}", jobId, fileId, e.getMessage());
+            log.error("HD download error for {}/{}", jobId, fileId, e);
             return ResponseEntity.status(500).build();
         }
     }

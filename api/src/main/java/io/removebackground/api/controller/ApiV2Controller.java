@@ -17,11 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.imageio.ImageIO;
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.URL;
 import java.nio.file.Files;
@@ -115,11 +111,6 @@ public class ApiV2Controller {
         ApiKey apiKey = apiKeyService.findByToken(token).orElse(null);
         if (apiKey == null) return unauthorized("Invalid API key.");
 
-        if (apiKey.getPlan() == ApiKey.Plan.FREE) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
-                    "error", "API access requires a STARTER or PRO plan. Upgrade at https://remove-bg.to/pricing"));
-        }
-
         if (!apiKeyService.validateAndConsume(token)) {
             return ResponseEntity.status(429).body(Map.of(
                     "error",     "RATE_LIMIT_EXCEEDED",
@@ -181,12 +172,7 @@ public class ApiV2Controller {
                 return ResponseEntity.badRequest().body(Map.of("error", "Provide either 'file' (multipart) or 'image_url'."));
             }
 
-            // ── 3. Write temp file & process ──────────────────────────────────
-            tmp = Files.createTempFile("api-v2-", "-" + filename);
-            Files.write(tmp, imageBytes);
-            byte[] result = workerClient.processImage(tmp, filename, quality);
-
-            // ── 4. Convert output format ──────────────────────────────────────
+            // ── 3. Validate output format ─────────────────────────────────────
             String fmt = (outputFormat == null || outputFormat.isBlank()) ? "png"
                     : outputFormat.toLowerCase().trim();
             if (!Set.of("png", "jpeg", "jpg", "webp").contains(fmt)) {
@@ -195,45 +181,24 @@ public class ApiV2Controller {
             }
             if ("jpg".equals(fmt)) fmt = "jpeg";
 
-            if ("png".equals(fmt)) {
-                return ResponseEntity.ok()
-                        .contentType(MediaType.IMAGE_PNG)
-                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"result.png\"")
-                        .body(result);
-            }
+            // ── 4. Write temp file & process (worker handles format conversion) ─
+            tmp = Files.createTempFile("api-v2-", "-" + filename);
+            Files.write(tmp, imageBytes);
+            byte[] result = workerClient.processImage(tmp, filename, quality, fmt);
 
-            BufferedImage image = ImageIO.read(new ByteArrayInputStream(result));
-            if (image == null) throw new Exception("Could not decode worker result as image");
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-
-            if ("jpeg".equals(fmt)) {
-                // JPEG has no alpha channel — composite on white background
-                BufferedImage rgb = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_RGB);
-                Graphics2D g = rgb.createGraphics();
-                g.setColor(Color.WHITE);
-                g.fillRect(0, 0, rgb.getWidth(), rgb.getHeight());
-                g.drawImage(image, 0, 0, null);
-                g.dispose();
-                ImageIO.write(rgb, "jpeg", baos);
-                return ResponseEntity.ok()
-                        .contentType(MediaType.IMAGE_JPEG)
-                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"result.jpg\"")
-                        .body(baos.toByteArray());
-            }
-
-            // webp
-            boolean written = ImageIO.write(image, "webp", baos);
-            if (!written) {
-                return ResponseEntity.badRequest().body(Map.of(
-                        "error", "WebP output is not supported on this server. Use png or jpeg instead."));
-            }
+            MediaType mediaType = switch (fmt) {
+                case "jpeg" -> MediaType.IMAGE_JPEG;
+                case "webp" -> MediaType.parseMediaType("image/webp");
+                default     -> MediaType.IMAGE_PNG;
+            };
+            String disposition = "attachment; filename=\"result." + (fmt.equals("jpeg") ? "jpg" : fmt) + "\"";
             return ResponseEntity.ok()
-                    .contentType(MediaType.parseMediaType("image/webp"))
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"result.webp\"")
-                    .body(baos.toByteArray());
+                    .contentType(mediaType)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
+                    .body(result);
 
         } catch (Exception e) {
-            log.error("API v2 processing failed: {}", e.getMessage());
+            log.error("API v2 processing failed", e);
             return ResponseEntity.status(500).body(Map.of("error", "Processing failed."));
         } finally {
             if (tmp != null) { try { Files.deleteIfExists(tmp); } catch (Exception ignored) {} }

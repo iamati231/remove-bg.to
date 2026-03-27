@@ -7,12 +7,14 @@ import { DropZone } from './components/DropZone'
 import { FilePreview } from './components/FilePreview'
 import { LandingContent } from './components/LandingContent'
 import { ApiPage } from './pages/ApiPage'
+import { DashboardPage } from './pages/DashboardPage'
 import { PricingPage } from './pages/PricingPage'
 import { VerifyPage } from './pages/VerifyPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { AuthModal } from './components/AuthModal'
 import { PlansModal } from './components/PlansModal'
+import { ChangePasswordModal } from './components/ChangePasswordModal'
 import { useJobPolling } from './hooks/useJobPolling'
 import { useDarkMode } from './hooks/useDarkMode'
 import { useAuth } from './hooks/useAuth'
@@ -62,7 +64,7 @@ export default function App() {
     return params.get('upgraded') === 'true'
   })
 
-  const { user, loading: authLoading, login, logout } = useAuth()
+  const { user, loading: authLoading, login, logout, refetch: refetchUser } = useAuth()
   const [showAuthModal, setShowAuthModal] = useState(false)
   const [showPlansModal, setShowPlansModal] = useState(false)
   const [authTab, setAuthTab] = useState<'login' | 'register'>('login')
@@ -70,8 +72,9 @@ export default function App() {
   const [hdCreditUsed, setHdCreditUsed] = useState(false)
   const [cancelLoading, setCancelLoading] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false)
 
-  const maxFilesPerJob = user?.maxFilesPerJob ?? 5
+  const maxFilesPerJob = user?.maxFilesPerJob ?? 1
   const maxSizeMb = user?.maxFileSizeMb ?? 5
 
   // Sync lang with URL param
@@ -91,14 +94,14 @@ export default function App() {
     if (!user) { setAuthTab('login'); setShowAuthModal(true); return }
     setCheckoutLoading(plan)
     try {
-      const url = await createCheckout(plan, getToken())
+      const url = await createCheckout(plan)
       window.location.href = url
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Checkout failed')
     } finally {
       setCheckoutLoading(null)
     }
-  }, [getToken, user])
+  }, [user])
 
   const [localFiles, setLocalFiles] = useState<LocalFile[]>([])
   const [job, setJob] = useState<Job | null>(null)
@@ -185,6 +188,17 @@ export default function App() {
   const handleSubmit = async () => {
     if (!localFiles.length) return
     setSubmitError(null)
+
+    // Client-side total payload check (per-file limit is already enforced by DropZone)
+    const totalBytes = localFiles.reduce((sum, lf) => sum + lf.file.size, 0)
+    const maxTotalBytes = maxFilesPerJob * maxSizeMb * 1024 * 1024
+    if (totalBytes > maxTotalBytes) {
+      const totalMb = (totalBytes / 1024 / 1024).toFixed(1)
+      const limitMb = (maxTotalBytes / 1024 / 1024).toFixed(0)
+      setSubmitError(t('errors.totalSizeExceeded', { totalMb, limitMb }))
+      return
+    }
+
     setUploadProgress(0)
     setAppState('submitting')
     try {
@@ -203,7 +217,8 @@ export default function App() {
       ) {
         setShowPlansModal(true)
       } else {
-        const message = err instanceof Error ? err.message : 'Unbekannter Fehler'
+        const apiCode = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
+        const message = apiCode ? t(`errors.${apiCode}`, { defaultValue: err instanceof Error ? err.message : t('errors.unknown') }) : (err instanceof Error ? err.message : t('errors.unknown'))
         setSubmitError(message)
       }
     }
@@ -233,14 +248,27 @@ export default function App() {
   const isMainPage = page === 'home' || page === ''
   const isPricingPage = page === 'pricing'
   const isApiPage = page === 'api'
+  const isAccountPage = page === 'account'
   const isVerifyPage = page === 'verify'
   const isForgotPasswordPage = page === 'forgot-password'
   const isResetPasswordPage = page === 'reset-password'
 
+  // Display name helpers
+  const userInitials = user
+    ? (user.firstName && user.lastName
+        ? `${user.firstName[0]}${user.lastName[0]}`.toUpperCase()
+        : user.firstName
+        ? user.firstName[0].toUpperCase()
+        : user.email[0].toUpperCase())
+    : ''
+  const userDisplayName = user?.firstName
+    ? `${user.firstName}${user.lastName ? ' ' + user.lastName : ''}`
+    : user?.email ?? ''
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       {/* Header */}
-      <header className="border-b border-gray-100 bg-white/80 backdrop-blur-sm dark:bg-gray-900/80 dark:border-gray-700">
+      <header className="sticky top-0 z-[60] border-b border-gray-100 bg-white/80 backdrop-blur-sm dark:bg-gray-900/80 dark:border-gray-700">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
           <button onClick={() => navigate(`/${lang}`)} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600">
@@ -288,7 +316,7 @@ export default function App() {
                   {/* User menu trigger */}
                   <button
                     onClick={() => setUserMenuOpen(!userMenuOpen)}
-                    className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors"
+                    className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-2 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors"
                   >
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                       user.plan === 'PRO'
@@ -299,7 +327,15 @@ export default function App() {
                     }`}>
                       {user.plan === 'PRO' ? t('auth.proPlan') : user.plan === 'STARTER' ? t('auth.starterPlan') : t('auth.freePlan')}
                     </span>
-                    <span className="hidden max-w-[120px] truncate sm:inline">{user.email}</span>
+                    {/* Show initials avatar if name is known, else email */}
+                    {user.firstName ? (
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
+                        {userInitials}
+                      </span>
+                    ) : null}
+                    <span className="hidden max-w-[120px] truncate sm:inline">
+                      {user.firstName ? userDisplayName : user.email}
+                    </span>
                     <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                     </svg>
@@ -311,17 +347,64 @@ export default function App() {
                       className="absolute right-0 top-full z-50 mt-1 w-52 rounded-xl border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800"
                       onMouseLeave={() => setUserMenuOpen(false)}
                     >
-                      {/* Account info */}
-                      <div className="border-b border-gray-100 px-3 py-2.5 dark:border-gray-700">
-                        <p className="truncate text-xs font-medium text-gray-900 dark:text-white">{user.email}</p>
-                        {user.plan === 'FREE' && user.monthlyImagesRemaining !== undefined && (
-                          <p className="mt-0.5 text-xs text-gray-400">{user.monthlyImagesRemaining} / 50 {t('api.remainingLabel').toLowerCase()}</p>
+                      {/* Account info + dashboard link */}
+                      <button
+                        onClick={() => { setUserMenuOpen(false); navigate(`/${lang}/account`) }}
+                        className="flex w-full items-center gap-2 rounded-t-xl px-3 py-2.5 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors border-b border-gray-100 dark:border-gray-700"
+                      >
+                        {user.firstName ? (
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">
+                            {userInitials}
+                          </span>
+                        ) : (
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-200 dark:bg-gray-600 text-xs font-bold text-gray-700 dark:text-gray-200">
+                            {userInitials}
+                          </span>
                         )}
+                        <div className="min-w-0 flex-1">
+                          {user.firstName && (
+                            <p className="truncate text-xs font-semibold text-gray-900 dark:text-white">{userDisplayName}</p>
+                          )}
+                          <p className="truncate text-[10px] text-gray-500 dark:text-gray-400">{user.email}</p>
+                        </div>
+                        <svg className="h-3 w-3 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                        </svg>
+                      </button>
+                      <div className="px-3 py-2.5 border-b border-gray-100 dark:border-gray-700">
+                        <p className="truncate text-xs font-medium text-gray-900 dark:text-white sr-only">{user.email}</p>
+                        {user.monthlyImagesRemaining !== undefined && (() => {
+                          const planLimit = user.plan === 'PRO' ? 5000 : user.plan === 'STARTER' ? 500 : 50
+                          const used = planLimit - user.monthlyImagesRemaining
+                          const pct = Math.round((used / planLimit) * 100)
+                          const barColor = pct >= 90 ? 'bg-red-500' : pct >= 70 ? 'bg-amber-400' : 'bg-green-500'
+                          return (
+                            <div className="mt-1.5">
+                              <div className="flex justify-between text-[10px] text-gray-400 mb-0.5">
+                                <span>{user.monthlyImagesRemaining} / {planLimit} {t('api.remainingLabel').toLowerCase()}</span>
+                                <span>{pct}%</span>
+                              </div>
+                              <div className="h-1 w-full rounded-full bg-gray-200 dark:bg-gray-700">
+                                <div className={`h-1 rounded-full transition-all ${barColor}`} style={{ width: `${pct}%` }} />
+                              </div>
+                            </div>
+                          )
+                        })()}
                       </div>
-                      {/* Reset password */}
+                      {/* Change password */}
+                      <button
+                        onClick={() => { setUserMenuOpen(false); setShowChangePasswordModal(true) }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
+                      >
+                        <svg className="h-3.5 w-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                        </svg>
+                        {t('auth.changePasswordTitle')}
+                      </button>
+                      {/* Reset password (fallback) */}
                       <button
                         onClick={() => { setUserMenuOpen(false); navigate(`/${lang}/forgot-password`) }}
-                        className="flex w-full items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
+                        className="flex w-full items-center gap-2 px-3 py-2 text-xs text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors"
                       >
                         <svg className="h-3.5 w-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
@@ -336,7 +419,7 @@ export default function App() {
                             if (!confirm(t('auth.cancelSubscriptionConfirm'))) return
                             setCancelLoading(true)
                             try {
-                              await cancelSubscription(getToken())
+                              await cancelSubscription()
                               alert(t('auth.cancelSubscriptionSuccess'))
                             } catch {
                               alert(t('auth.cancelSubscriptionError'))
@@ -456,7 +539,7 @@ export default function App() {
         <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
           <div className="flex items-center justify-between rounded-xl border border-green-200 bg-green-50 px-4 py-3 dark:bg-green-900/20 dark:border-green-700">
             <p className="text-sm font-medium text-green-800 dark:text-green-300">
-              Your plan has been upgraded successfully! Your API key now has a higher limit.
+              {t('auth.upgradeSuccess')}
             </p>
             <button onClick={() => setUpgraded(false)} className="ml-4 shrink-0 text-green-600 hover:text-green-800 dark:text-green-400">
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -480,6 +563,18 @@ export default function App() {
         <ResetPasswordPage token={resetPasswordToken} onBack={() => navigate(`/${lang}`)} />
       )}
 
+      {/* Account / Dashboard page */}
+      {isAccountPage && (
+        <DashboardPage
+          user={user}
+          lang={lang}
+          onRefresh={refetchUser}
+          onChangePassword={() => setShowChangePasswordModal(true)}
+          onCheckout={handleUpgrade}
+          checkoutLoading={checkoutLoading}
+        />
+      )}
+
       {/* API page */}
       {isApiPage && <ApiPage />}
 
@@ -488,6 +583,7 @@ export default function App() {
         <PricingPage
           lang={lang}
           isLoggedIn={!!user}
+          currentPlan={user?.plan as 'FREE' | 'STARTER' | 'PRO' | undefined}
           onLogin={() => { setAuthTab('login'); setShowAuthModal(true) }}
           onCheckout={handleUpgrade}
           checkoutLoading={checkoutLoading}
@@ -540,7 +636,7 @@ export default function App() {
                 currentCount={localFiles.length}
                 maxFilesAllowed={maxFilesPerJob}
                 maxSizeMb={maxSizeMb}
-                onLimitReached={() => setShowPlansModal(true)}
+                onLimitReached={user?.plan !== 'PRO' ? () => setShowPlansModal(true) : undefined}
               />
             </div>
           )}
@@ -689,9 +785,13 @@ export default function App() {
         <AuthModal
           initialTab={authTab}
           onClose={() => setShowAuthModal(false)}
-          onSuccess={(userData) => { login(userData); setHdCreditUsed(false) }}
+          onSuccess={(userData) => { login(userData); setHdCreditUsed(false); window.location.reload() }}
           onForgotPassword={() => { setShowAuthModal(false); navigate(`/${lang}/forgot-password`) }}
         />
+      )}
+
+      {showChangePasswordModal && (
+        <ChangePasswordModal onClose={() => setShowChangePasswordModal(false)} />
       )}
 
       {showPlansModal && (
@@ -701,6 +801,7 @@ export default function App() {
           onCheckout={async (plan) => { await handleUpgrade(plan) }}
           checkoutLoading={checkoutLoading}
           isLoggedIn={!!user}
+          currentPlan={user?.plan as 'FREE' | 'STARTER' | 'PRO' | undefined}
         />
       )}
     </div>

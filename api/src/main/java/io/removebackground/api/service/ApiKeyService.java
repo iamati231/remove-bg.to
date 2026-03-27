@@ -51,15 +51,26 @@ public class ApiKeyService {
 
     /**
      * Validates the key and increments usage.
-     * Returns false if key not found or rate limit exceeded.
+     * Uses User.monthlyImageCount as the single source of truth so that
+     * REST API calls and web-UI uploads share the same monthly counter.
+     * Returns false if key not found, user not found, or rate limit exceeded.
      */
     @Transactional
     public boolean validateAndConsume(String token) {
         Optional<ApiKey> opt = apiKeyRepository.findById(token);
         if (opt.isEmpty()) return false;
         ApiKey key = opt.get();
+
+        // Delegate limit check + increment to the User record (shared with web-UI jobs)
+        Optional<User> userOpt = userRepository.findByEmailIgnoreCase(key.getEmail());
+        if (userOpt.isEmpty()) return false;
+        User user = userOpt.get();
+        if (user.monthlyImagesRemaining() <= 0) return false;
+        user.incrementMonthlyImageCount(1, "API");
+        userRepository.save(user);
+
+        // Also keep ApiKey.monthlyUsage in sync for display on the API dashboard
         key.resetIfNewMonth();
-        if (!key.isWithinLimit()) return false;
         key.setMonthlyUsage(key.getMonthlyUsage() + 1);
         apiKeyRepository.save(key);
         return true;

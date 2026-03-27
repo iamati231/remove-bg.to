@@ -3,11 +3,16 @@ import { useState, useCallback, useEffect } from 'react'
 export interface AuthUser {
   email: string
   plan: 'FREE' | 'STARTER' | 'PRO'
+  firstName?: string | null
+  lastName?: string | null
   maxFileSizeMb?: number
   maxFilesPerJob?: number
   hdDownloadAvailable?: boolean
   emailVerified?: boolean
   monthlyImagesRemaining?: number
+  monthlyJobLimit?: number
+  monthlyApiJobCount?: number
+  monthlyUiJobCount?: number
 }
 
 export function useAuth() {
@@ -46,9 +51,11 @@ export function useAuth() {
       // ignore network errors on logout cleanup
     }
     setUser(null)
+    // Full reload clears all client state and ensures cookies are flushed
+    window.location.reload()
   }, [])
 
   const getToken = useCallback(() => null, [])
 
-  return { user, loading, login, logout, getToken }
+  return { user, loading, login, logout, getToken, refetch: fetchMe }
 }

@@ -88,8 +88,8 @@ public class StripeController {
             );
             return ResponseEntity.ok(Map.of("url", session.getUrl()));
         } catch (Exception e) {
-            log.error("Stripe checkout error: {}", e.getMessage());
-            return ResponseEntity.status(500).body(Map.of("error", "Stripe-Fehler: " + e.getMessage()));
+            log.error("Stripe checkout error", e);
+            return ResponseEntity.status(500).body(Map.of("error", "Stripe error: " + e.getMessage()));
         }
     }
 

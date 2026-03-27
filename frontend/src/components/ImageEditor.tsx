@@ -299,14 +299,14 @@ export function ImageEditor({ resultUrl, onExport }: Props) {
         {/* Undo / Redo */}
         <button
           onClick={undo} disabled={!canUndo}
-          title="Rückgängig (Strg+Z)"
+          title={t('editor.undoTitle')}
           className="px-2.5 py-1 text-sm border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
         >
           ↩ {t('editor.undo')}
         </button>
         <button
           onClick={redo} disabled={!canRedo}
-          title="Wiederholen (Strg+Y)"
+          title={t('editor.redoTitle')}
           className="px-2.5 py-1 text-sm border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
         >
           ↪ {t('editor.redo')}

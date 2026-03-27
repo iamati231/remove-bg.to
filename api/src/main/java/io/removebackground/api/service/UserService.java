@@ -106,9 +106,38 @@ public class UserService implements UserDetailsService {
     }
 
     @Transactional
+    public void changePassword(String email, String currentPassword, String newPassword) {
+        User user = userRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new IllegalArgumentException("USER_NOT_FOUND"));
+        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+            throw new IllegalArgumentException("WRONG_PASSWORD");
+        }
+        if (newPassword.length() < 8) {
+            throw new IllegalArgumentException("PASSWORD_TOO_SHORT");
+        }
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+        log.info("Password changed for {}", email);
+    }
+
+    @Transactional
     public void incrementMonthlyImageCount(String email, int count) {
+        incrementMonthlyImageCount(email, count, "UI");
+    }
+
+    @Transactional
+    public void incrementMonthlyImageCount(String email, int count, String source) {
         userRepository.findByEmailIgnoreCase(email).ifPresent(u -> {
-            u.incrementMonthlyImageCount(count);
+            u.incrementMonthlyImageCount(count, source);
+            userRepository.save(u);
+        });
+    }
+
+    @Transactional
+    public void updateProfile(String email, String firstName, String lastName) {
+        userRepository.findByEmailIgnoreCase(email).ifPresent(u -> {
+            u.setFirstName(firstName != null ? firstName.trim() : null);
+            u.setLastName(lastName != null ? lastName.trim() : null);
             userRepository.save(u);
         });
     }

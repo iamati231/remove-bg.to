@@ -1,42 +1,68 @@
 import { useTranslation } from 'react-i18next'
 
+type Plan = 'FREE' | 'STARTER' | 'PRO'
+
 interface Props {
   onClose: () => void
   onLogin: () => void
   onCheckout: (plan: 'STARTER' | 'PRO') => void
   checkoutLoading: 'STARTER' | 'PRO' | null
   isLoggedIn: boolean
+  currentPlan?: Plan
 }
 
-export function PlansModal({ onClose, onLogin, onCheckout, checkoutLoading, isLoggedIn }: Props) {
+const PLAN_RANK: Record<Plan, number> = { FREE: 0, STARTER: 1, PRO: 2 }
+
+export function PlansModal({ onClose, onLogin, onCheckout, checkoutLoading, isLoggedIn, currentPlan }: Props) {
   const { t } = useTranslation()
 
-  const plans = [
+  const currentRank = currentPlan ? PLAN_RANK[currentPlan] : -1
+  const nextRank = currentRank + 1
+
+  const allPlans = [
     {
-      key: 'free',
+      key: 'FREE' as Plan,
       name: t('api.planFree'),
       price: '0',
       features: t('api.featFree', { returnObjects: true }) as string[],
-      highlight: false,
-      cta: null,
+      cta: null as null | 'STARTER' | 'PRO',
     },
     {
-      key: 'starter' as const,
+      key: 'STARTER' as Plan,
       name: t('api.planStarter'),
       price: '9',
       features: t('api.featStarter', { returnObjects: true }) as string[],
-      highlight: false,
       cta: 'STARTER' as const,
     },
     {
-      key: 'pro' as const,
+      key: 'PRO' as Plan,
       name: t('api.planPro'),
       price: '29',
       features: t('api.featPro', { returnObjects: true }) as string[],
-      highlight: true,
       cta: 'PRO' as const,
     },
   ]
+
+  // Show current plan (grayed) + all plans above. If not logged in, show all.
+  const visiblePlans = currentPlan
+    ? allPlans.filter((p) => PLAN_RANK[p.key] >= currentRank)
+    : allPlans
+
+  const title =
+    currentPlan === 'FREE'
+      ? t('plansModal.titleFree')
+      : currentPlan === 'STARTER'
+      ? t('plansModal.titleStarter')
+      : t('plansModal.title')
+
+  const subtitle =
+    currentPlan === 'FREE'
+      ? t('plansModal.subtitleFree')
+      : currentPlan === 'STARTER'
+      ? t('plansModal.subtitleStarter')
+      : t('plansModal.subtitle')
+
+  const gridCols = visiblePlans.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'
 
   return (
     <div
@@ -49,8 +75,8 @@ export function PlansModal({ onClose, onLogin, onCheckout, checkoutLoading, isLo
       >
         <div className="mb-5 flex items-start justify-between">
           <div>
-            <h2 className="text-xl font-bold text-white">{t('plansModal.title')}</h2>
-            <p className="mt-1 text-sm text-gray-400">{t('plansModal.subtitle')}</p>
+            <h2 className="text-xl font-bold text-white">{title}</h2>
+            <p className="mt-1 text-sm text-gray-400">{subtitle}</p>
           </div>
           <button
             onClick={onClose}
@@ -62,52 +88,77 @@ export function PlansModal({ onClose, onLogin, onCheckout, checkoutLoading, isLo
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {plans.map((plan) => (
-            <div
-              key={plan.key}
-              className={`relative rounded-xl border p-4 ${
-                plan.highlight
-                  ? 'border-indigo-500 bg-indigo-950/60'
-                  : 'border-gray-700 bg-gray-800/60'
-              }`}
-            >
-              {plan.highlight && (
-                <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-indigo-600 px-3 py-0.5 text-xs font-bold text-white">
-                  {t('api.popular')}
-                </span>
-              )}
-              <p className="font-bold text-white">{plan.name}</p>
-              <p className="mt-1 text-2xl font-extrabold text-white">
-                €{plan.price}
-                <span className="text-sm font-normal text-gray-400">{t('api.perMonth')}</span>
-              </p>
-              <ul className="mt-3 space-y-1.5">
-                {Array.isArray(plan.features) && plan.features.map((f, i) => (
-                  <li key={i} className="flex items-center gap-2 text-xs text-gray-300">
-                    <svg className="h-3.5 w-3.5 shrink-0 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                    </svg>
-                    {f}
-                  </li>
-                ))}
-              </ul>
+        <div className={`grid grid-cols-1 gap-3 ${gridCols} items-stretch`}>
+          {visiblePlans.map((plan) => {
+            const isCurrent = plan.key === currentPlan
+            const isNext = PLAN_RANK[plan.key] === nextRank
+            const highlight = currentPlan ? isNext : plan.key === 'PRO'
+            // Lower-ranked plans (below current) would never appear since we filter them out.
+            // Among visible plans: current is grayed, higher plans have active buttons.
+            const canUpgrade = plan.cta !== null && !isCurrent
 
-              {plan.cta && (
-                <button
-                  onClick={() => isLoggedIn ? onCheckout(plan.cta!) : onLogin()}
-                  disabled={checkoutLoading !== null}
-                  className={`mt-4 w-full rounded-xl px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-60 ${
-                    plan.highlight
-                      ? 'bg-indigo-600 text-white hover:bg-indigo-700'
-                      : 'bg-gray-700 text-white hover:bg-gray-600'
-                  }`}
-                >
-                  {checkoutLoading === plan.cta ? '…' : (isLoggedIn ? t('api.btnUpgrade') : t('auth.tabLogin'))}
-                </button>
-              )}
-            </div>
-          ))}
+            return (
+              <div
+                key={plan.key}
+                className={`relative flex flex-col rounded-xl border p-4 transition-opacity ${
+                  isCurrent
+                    ? 'border-gray-600 bg-gray-800/40 opacity-50'
+                    : highlight
+                    ? 'border-indigo-500 bg-indigo-950/60'
+                    : 'border-gray-700 bg-gray-800/60'
+                }`}
+              >
+                {isCurrent && (
+                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-gray-600 px-3 py-0.5 text-xs font-bold text-gray-200 whitespace-nowrap">
+                    {t('plansModal.currentBadge')}
+                  </span>
+                )}
+                {!isCurrent && highlight && (
+                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-indigo-600 px-3 py-0.5 text-xs font-bold text-white whitespace-nowrap">
+                    {t('api.popular')}
+                  </span>
+                )}
+
+                <p className={`font-bold ${isCurrent ? 'text-gray-400' : 'text-white'}`}>{plan.name}</p>
+                <p className={`mt-1 text-2xl font-extrabold ${isCurrent ? 'text-gray-400' : 'text-white'}`}>
+                  €{plan.price}
+                  <span className="text-sm font-normal text-gray-400">{t('api.perMonth')}</span>
+                </p>
+                <ul className="mt-3 grow space-y-1.5">
+                  {Array.isArray(plan.features) && plan.features.map((f, i) => (
+                    <li key={i} className={`flex items-center gap-2 text-xs ${isCurrent ? 'text-gray-500' : 'text-gray-300'}`}>
+                      <svg className={`h-3.5 w-3.5 shrink-0 ${isCurrent ? 'text-gray-500' : 'text-green-400'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+
+                {/* Button area — always rendered so all cards have the same bottom padding */}
+                <div className="mt-4">
+                  {canUpgrade ? (
+                    <button
+                      onClick={() => isLoggedIn ? onCheckout(plan.cta!) : onLogin()}
+                      disabled={checkoutLoading !== null}
+                      className={`h-10 w-full rounded-xl px-3 text-sm font-semibold transition-colors disabled:opacity-60 ${
+                        highlight
+                          ? 'bg-indigo-600 text-white hover:bg-indigo-700'
+                          : 'bg-gray-700 text-white hover:bg-gray-600'
+                      }`}
+                    >
+                      {checkoutLoading === plan.cta ? '…' : (isLoggedIn ? t('api.btnUpgrade') : t('auth.tabLogin'))}
+                    </button>
+                  ) : (
+                    /* Placeholder keeps card height equal */
+                    <div className="h-10 w-full rounded-xl border border-gray-600 flex items-center justify-center text-xs font-semibold text-gray-500 cursor-default">
+                      {t('plansModal.currentBadge')}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )
+          })}
         </div>
 
         {!isLoggedIn && (

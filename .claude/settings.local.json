@@ -68,7 +68,21 @@
       "Bash(/c/Python314/python /c/temp/demo-work/generate_demo.py)",
       "Bash(docker ps:*)",
       "Bash(docker exec:*)",
-      "Bash(docker run --rm -v remove-bgto_storage:/data alpine sh -c \":*)"
+      "Bash(docker run --rm -v remove-bgto_storage:/data alpine sh -c \":*)",
+      "Bash(find 'C:\\\\Users\\\\a.isik\\\\OneDrive - ATAMYA GmbH\\\\projekte\\\\remove-bg.to' -type f -name *.conf -o -name nginx.conf)",
+      "Bash(find 'C:\\\\Users\\\\a.isik\\\\OneDrive - ATAMYA GmbH\\\\projekte\\\\remove-bg.to/frontend/src' -type f \\\\\\(-name *.ts -o -name *.tsx \\\\\\))",
+      "Bash(grep -r DropZone 'C:\\\\Users\\\\a.isik\\\\OneDrive - ATAMYA GmbH\\\\projekte\\\\remove-bg.to/frontend/src' --include=*.tsx --include=*.ts)",
+      "Bash(grep -r \"max-files-per-job\\\\|maxFilesPerJob\\\\|MAX_FILES\" 'C:\\\\Users\\\\a.isik\\\\OneDrive - ATAMYA GmbH\\\\projekte\\\\remove-bg.to/api/src' --include=*.java)",
+      "Bash(find 'C:/Users/a.isik/OneDrive - ATAMYA GmbH/projekte/remove-bg.to' -name *.db -o -name *.sqlite)",
+      "Bash(grep -r \"jdbc\\\\|spring.datasource\\\\|SPRING_DATASOURCE\\\\|sqlite\" 'C:/Users/a.isik/OneDrive - ATAMYA GmbH/projekte/remove-bg.to/api' --include=*.xml --include=*.yml --include=*.properties --include=Dockerfile)",
+      "Bash(curl -s -X POST http://localhost:8080/api/v1/auth/register -H \"Content-Type: application/json\" -d '{\"\"email\"\":\"\"sezginatakanisik@gmail.com\"\",\"\"password\"\":\"\"123456789\"\",\"\"lang\"\":\"\"de\"\"}')",
+      "Bash(python -c \"import sqlite3; print\\(''ok''\\)\")",
+      "Bash(py -3 -c \"import sqlite3; print\\(''ok''\\)\")",
+      "Bash(docker cp:*)",
+      "Bash(curl -s http://localhost:8080/actuator/health)",
+      "Bash(curl -s -X POST http://localhost:8080/api/v1/auth/login -H \"Content-Type: application/json\" -d '{\"\"email\"\":\"\"sezginatakanisik@gmail.com\"\",\"\"password\"\":\"\"123456789\"\"}')",
+      "Bash(find 'C:\\\\Users\\\\a.isik\\\\OneDrive - ATAMYA GmbH\\\\projekte\\\\remove-bg.to\\\\api\\\\src\\\\main\\\\java' -name *.java)",
+      "Bash(find 'C:\\\\Users\\\\a.isik\\\\OneDrive - ATAMYA GmbH\\\\projekte\\\\remove-bg.to' -name *Controller.java -type f)"
     ]
   }
 }

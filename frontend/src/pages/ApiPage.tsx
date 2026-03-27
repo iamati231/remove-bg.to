@@ -1,15 +1,11 @@
 // Documentation sections are in English (industry standard for API docs).
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../hooks/useAuth'
+import { AuthModal } from '../components/AuthModal'
+import type { AuthUser } from '../hooks/useAuth'
 
 const API_BASE = '/api'
-
-async function parseJsonSafe(res: Response): Promise<Record<string, unknown>> {
-  const text = await res.text()
-  if (!text) throw new Error('Server returned an empty response. Is the backend running?')
-  try { return JSON.parse(text) } catch { throw new Error('Unexpected server response.') }
-}
 
 interface KeyInfo {
   key: string
@@ -19,6 +15,7 @@ interface KeyInfo {
   limit: number
   remaining: number
   resetMonth: string
+  maxFilesPerJob: number
 }
 
 // ── Swagger-style endpoint component ──────────────────────────────────────────
@@ -31,7 +28,8 @@ interface TryResult {
 }
 
 function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(true)       // "Background Removal" accordion
+  const [detailsOpen, setDetailsOpen] = useState(true) // POST endpoint details
   const [tryOpen, setTryOpen] = useState(false)
   const [apiKeyInput, setApiKeyInput] = useState('')
   const [inputMode, setInputMode] = useState<'file' | 'url'>('file')
@@ -94,26 +92,34 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
 
   return (
     <div className="rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden text-sm">
-      {/* Section header */}
-      <div className="border-b border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/30 px-4 py-2.5 flex items-center justify-between">
-        <span className="font-bold text-gray-800 dark:text-gray-100">Background Removal</span>
-      </div>
-
-      {/* Endpoint row */}
+      {/* ── Level 1: "Background Removal" accordion header ── */}
       <button
-        className="w-full flex items-center gap-3 px-4 py-3 bg-green-50 dark:bg-green-900/10 border-b border-green-200 dark:border-green-800 hover:bg-green-100 dark:hover:bg-green-900/20 transition-colors text-left"
+        className="w-full flex items-center justify-between px-4 py-2.5 bg-gray-50 dark:bg-gray-900/30 hover:bg-gray-100 dark:hover:bg-gray-800/50 transition-colors text-left border-b border-gray-300 dark:border-gray-600"
         onClick={() => setOpen(v => !v)}
       >
-        <span className="shrink-0 rounded bg-green-600 px-2.5 py-0.5 text-xs font-bold text-white tracking-wide">POST</span>
-        <span className="font-mono text-sm text-gray-800 dark:text-gray-200 flex-1">/api/v2/remove-background</span>
-        <span className="text-xs text-gray-500 dark:text-gray-400 hidden sm:block">Remove the background of an image</span>
+        <span className="font-bold text-gray-800 dark:text-gray-100">Background Removal</span>
         <svg className={`h-4 w-4 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
       </button>
 
       {open && (
-        <div className="bg-green-50/30 dark:bg-green-900/5 border-b border-green-200 dark:border-green-800">
+        <>
+          {/* ── Level 2: POST endpoint row ── */}
+          <button
+            className="w-full flex items-center gap-3 px-4 py-3 bg-green-50 dark:bg-green-900/10 border-b border-green-200 dark:border-green-800 hover:bg-green-100 dark:hover:bg-green-900/20 transition-colors text-left"
+            onClick={() => setDetailsOpen(v => !v)}
+          >
+            <span className="shrink-0 rounded bg-green-600 px-2.5 py-0.5 text-xs font-bold text-white tracking-wide">POST</span>
+            <span className="font-mono text-sm text-gray-800 dark:text-gray-200 flex-1">/api/v2/remove-background</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400 hidden sm:block">Remove the background of an image</span>
+            <svg className={`h-4 w-4 text-gray-400 transition-transform ${detailsOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          {detailsOpen && (
+            <div className="bg-green-50/30 dark:bg-green-900/5 border-b border-green-200 dark:border-green-800">
           {/* Description + Try it out button */}
           <div className="px-5 pt-4 pb-3 flex items-start justify-between gap-4">
             <div className="text-gray-600 dark:text-gray-400">
@@ -260,7 +266,9 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
               ))}
             </div>
           </div>
-        </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   )
@@ -479,59 +487,33 @@ const OUTPUT_FORMATS = [
 
 export function ApiPage() {
   const { t } = useTranslation()
-  const { user } = useAuth()
+  const { user, login } = useAuth()
 
-  const [email, setEmail] = useState('')
-  const [apiKey, setApiKey] = useState('')
   const [keyInfo, setKeyInfo] = useState<KeyInfo | null>(null)
-  const [registering, setRegistering] = useState(false)
-  const [registerError, setRegisterError] = useState('')
-  const [lookupToken, setLookupToken] = useState('')
-  const [lookupLoading, setLookupLoading] = useState(false)
-  const [lookupError, setLookupError] = useState('')
+  const [keyLoading, setKeyLoading] = useState(false)
+  const [keyVisible, setKeyVisible] = useState(false)
+  const [showAuthModal, setShowAuthModal] = useState(false)
+  const [authTab, setAuthTab] = useState<'login' | 'register'>('login')
   const [copiedBlock, setCopiedBlock] = useState<string | null>(null)
 
   // Code examples tab state
   const [activeLang, setActiveLang] = useState('cURL')
   const [activeSubTab, setActiveSubTab] = useState<'file' | 'url'>('file')
 
-  const handleRegister = async () => {
-    if (!email.includes('@')) return
-    setRegistering(true)
-    setRegisterError('')
-    try {
-      const res = await fetch(`${API_BASE}/v1/keys`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      })
-      const data = await parseJsonSafe(res)
-      if (!res.ok) throw new Error((data.error as string) || 'Error')
-      setApiKey(data.key as string)
-      setKeyInfo(data as unknown as KeyInfo)
-    } catch (e: unknown) {
-      setRegisterError(e instanceof Error ? e.message : 'Unknown error')
-    } finally {
-      setRegistering(false)
-    }
-  }
+  // Auto-fetch API key when user is logged in
+  useEffect(() => {
+    if (!user) { setKeyInfo(null); return }
+    setKeyLoading(true)
+    fetch(`${API_BASE}/v1/keys/me`, { credentials: 'include' })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(data => setKeyInfo(data as KeyInfo))
+      .catch(() => setKeyInfo(null))
+      .finally(() => setKeyLoading(false))
+  }, [user])
 
-  const handleLookup = async () => {
-    if (!lookupToken.trim()) return
-    setLookupLoading(true)
-    setLookupError('')
-    setKeyInfo(null)
-    try {
-      const res = await fetch(`${API_BASE}/v1/keys/${lookupToken.trim()}`)
-      if (res.status === 404) throw new Error('API key not found')
-      const data = await parseJsonSafe(res)
-      if (!res.ok) throw new Error((data.error as string) || 'Error')
-      setKeyInfo(data as unknown as KeyInfo)
-    } catch (e: unknown) {
-      setLookupError(e instanceof Error ? e.message : 'Unknown error')
-    } finally {
-      setLookupLoading(false)
-    }
+  const handleAuthSuccess = (userData: AuthUser) => {
+    login(userData)
+    setShowAuthModal(false)
   }
 
   const copyToClipboard = (text: string, id: string) => {
@@ -541,12 +523,22 @@ export function ApiPage() {
     })
   }
 
-  const scrollToRegister = () => {
-    document.getElementById('register-section')?.scrollIntoView({ behavior: 'smooth' })
+  const planColor = (plan: string) => {
+    if (plan === 'PRO') return 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300'
+    if (plan === 'STARTER') return 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
+    return 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
   }
 
   return (
     <div className="mx-auto max-w-5xl px-4 sm:px-6 py-10">
+
+      {showAuthModal && (
+        <AuthModal
+          initialTab={authTab}
+          onSuccess={handleAuthSuccess}
+          onClose={() => setShowAuthModal(false)}
+        />
+      )}
 
       {/* ── 1. Hero ── */}
       <div className="mb-14 text-center">
@@ -556,135 +548,137 @@ export function ApiPage() {
         <p className="mt-3 text-base text-gray-500 dark:text-gray-400 sm:text-lg">
           {t('api.heroSubtitle')}
         </p>
-        <button
-          onClick={scrollToRegister}
-          className="mt-6 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
-        >
-          {t('api.btnGetKey')}
-        </button>
-      </div>
-
-      {/* API note */}
-      <p className="text-center text-xs text-gray-400 dark:text-gray-500 -mt-4 mb-6">
-        {t('api.apiNote')}
-      </p>
-
-      {/* ── 2. API Key section ── */}
-      <section id="register-section" className="mb-14 space-y-6">
-        {/* Plan info banner */}
-        {user?.plan === 'FREE' ? (
-          <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-600 px-5 py-4 mb-6">
-            <p className="font-semibold text-amber-800 dark:text-amber-300 mb-1">{t('api.noApiAccess')} — Free Plan</p>
-            <p className="text-sm text-amber-700 dark:text-amber-400">{t('api.freeNoApiDesc')}</p>
-          </div>
-        ) : user ? (
-          <div className="rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-900/20 dark:border-emerald-600 px-5 py-4 mb-6">
-            <p className="font-semibold text-emerald-800 dark:text-emerald-300 mb-1">{t('api.apiAccessEnabled')} — {user.plan}</p>
-            <p className="text-sm text-emerald-700 dark:text-emerald-400">{t('api.apiAccessEnabledDesc')}</p>
-          </div>
-        ) : (
-          <div className="rounded-xl border border-blue-300 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-600 px-5 py-4 mb-6">
-            <p className="font-semibold text-blue-800 dark:text-blue-300 mb-1">{t('api.signInCheckAccess')}</p>
-            <p className="text-sm text-blue-700 dark:text-blue-400">{t('api.signInCheckAccessDesc')}</p>
+        {!user && (
+          <div className="mt-6 flex items-center justify-center gap-3">
+            <button
+              onClick={() => { setAuthTab('register'); setShowAuthModal(true) }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
+            >
+              {t('api.btnRegisterFree')}
+            </button>
+            <button
+              onClick={() => { setAuthTab('login'); setShowAuthModal(true) }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+            >
+              {t('api.btnSignIn')}
+            </button>
           </div>
         )}
+      </div>
 
-        {/* Register */}
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:bg-gray-800 dark:border-gray-700">
-          <h2 className="mb-1 text-xl font-bold text-gray-900 dark:text-white">{t('api.registerTitle')}</h2>
-          <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">{t('api.registerSubtitle')}</p>
-          <div className="flex gap-3 flex-wrap">
-            <input
-              type="email"
-              placeholder={t('api.emailPlaceholder')}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleRegister()}
-              className="flex-1 min-w-0 rounded-xl border border-gray-300 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
-            />
-            <button
-              onClick={handleRegister}
-              disabled={registering || !email.includes('@')}
-              className="rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
-            >
-              {registering ? t('api.registering') : t('api.btnGetKey')}
-            </button>
+      {/* ── 2. API Key Dashboard ── */}
+      <section id="api-key-section" className="mb-14">
+        {!user ? (
+          /* Not logged in — CTA */
+          <div className="rounded-2xl border-2 border-dashed border-indigo-300 dark:border-indigo-700 bg-indigo-50/50 dark:bg-indigo-900/10 p-8 text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900/40">
+              <svg className="h-7 w-7 text-indigo-600 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+              </svg>
+            </div>
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('api.requiresAccount')}</h2>
+            <p className="text-sm text-gray-600 dark:text-gray-400 mb-6 max-w-md mx-auto">{t('api.requiresAccountDesc')}</p>
+            <div className="flex items-center justify-center gap-3">
+              <button
+                onClick={() => { setAuthTab('register'); setShowAuthModal(true) }}
+                className="rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
+              >
+                {t('api.btnRegisterFree')}
+              </button>
+              <button
+                onClick={() => { setAuthTab('login'); setShowAuthModal(true) }}
+                className="rounded-xl border border-gray-300 dark:border-gray-600 px-6 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              >
+                {t('api.btnSignIn')}
+              </button>
+            </div>
+            {/* Plan overview */}
+            <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
+              {(['free', 'starter', 'pro'] as const).map(p => (
+                <div key={p} className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+                  <span className={`inline-block rounded px-2 py-0.5 text-xs font-bold mb-2 ${p === 'pro' ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300' : p === 'starter' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300' : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'}`}>{p.toUpperCase()}</span>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">{(t(`api.planLimits.${p}`) as string)}</p>
+                </div>
+              ))}
+            </div>
           </div>
-          {registerError && (
-            <p className="mt-2 text-sm text-red-600 dark:text-red-400">{registerError}</p>
-          )}
-          {apiKey && (
-            <div className="mt-4 rounded-xl border border-green-200 bg-green-50 p-4 dark:bg-green-900/20 dark:border-green-700">
-              <p className="mb-1 text-sm font-semibold text-green-800 dark:text-green-300">{t('api.keyCreated')}</p>
+        ) : keyLoading ? (
+          /* Loading */
+          <div className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6 text-center text-sm text-gray-500 dark:text-gray-400">
+            {t('api.keyLoading')}
+          </div>
+        ) : keyInfo ? (
+          /* Logged in — API key dashboard */
+          <div className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6 space-y-5">
+            {/* Header */}
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t('api.myApiKey')}</h2>
+              <span className={`rounded-full px-3 py-1 text-xs font-bold tracking-wide ${planColor(keyInfo.plan)}`}>{keyInfo.plan}</span>
+            </div>
+
+            {/* Plan limits info */}
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              {(t(`api.planLimits.${keyInfo.plan.toLowerCase()}`) as string)}
+            </p>
+
+            {/* API Key display */}
+            <div>
+              <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1.5">API Key</label>
               <div className="flex items-center gap-2">
-                <code className="flex-1 rounded-lg bg-white px-3 py-2 text-sm font-mono text-gray-800 dark:bg-gray-900 dark:text-gray-200 border border-gray-200 dark:border-gray-700 break-all">
-                  {apiKey}
+                <code className="flex-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-sm font-mono text-gray-800 dark:text-gray-200 break-all">
+                  {keyVisible ? keyInfo.key : '•'.repeat(20) + keyInfo.key.slice(-6)}
                 </code>
                 <button
-                  onClick={() => copyToClipboard(apiKey, 'apikey')}
-                  className="shrink-0 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium hover:bg-gray-50 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-600"
+                  onClick={() => setKeyVisible(v => !v)}
+                  className="shrink-0 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-xs font-medium hover:bg-gray-50 dark:hover:bg-gray-600 dark:text-gray-300 transition-colors"
                 >
-                  {copiedBlock === 'apikey' ? t('api.copied') : t('api.copyKey')}
+                  {keyVisible ? t('api.hideKey') : t('api.showKey')}
+                </button>
+                <button
+                  onClick={() => copyToClipboard(keyInfo.key, 'mykey')}
+                  className="shrink-0 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-xs font-medium hover:bg-gray-50 dark:hover:bg-gray-600 dark:text-gray-300 transition-colors"
+                >
+                  {copiedBlock === 'mykey' ? t('api.copied') : t('api.copyKey')}
                 </button>
               </div>
-              <p className="mt-2 text-xs text-green-700 dark:text-green-400">
-                Save this key — it won't be shown again. You can always look it up with your email.
-              </p>
             </div>
-          )}
-        </div>
 
-        {/* Lookup */}
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:bg-gray-800 dark:border-gray-700">
-          <h2 className="mb-1 text-xl font-bold text-gray-900 dark:text-white">{t('api.lookupTitle')}</h2>
-          <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">{t('api.registerSubtitle')}</p>
-          <div className="flex gap-3 flex-wrap">
-            <input
-              type="text"
-              placeholder={t('api.lookupPlaceholder')}
-              value={lookupToken}
-              onChange={(e) => setLookupToken(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleLookup()}
-              className="flex-1 min-w-0 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-mono focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
-            />
-            <button
-              onClick={handleLookup}
-              disabled={lookupLoading || !lookupToken.trim()}
-              className="rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
-            >
-              {lookupLoading ? t('api.lookupLoading') : t('api.btnLookup')}
-            </button>
-          </div>
-          {lookupError && (
-            <p className="mt-2 text-sm text-red-600 dark:text-red-400">{lookupError}</p>
-          )}
-          {keyInfo && (
-            <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:bg-gray-900/40 dark:border-gray-700">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <StatCard label={t('api.planLabel')} value={keyInfo.plan} />
-                <StatCard label={t('api.usageLabel')} value={String(keyInfo.usage)} />
-                <StatCard label="Limit" value={keyInfo.limit === 2147483647 ? '∞' : String(keyInfo.limit)} />
-                <StatCard label={t('api.remainingLabel')} value={keyInfo.remaining === 2147483647 ? '∞' : String(keyInfo.remaining)} />
+            {/* Usage */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">{t('api.monthlyUsageTitle')}</span>
+                <span className="text-sm font-mono text-gray-600 dark:text-gray-400">
+                  {keyInfo.usage} / {keyInfo.limit} {t('api.requestsPerMonth')}
+                </span>
               </div>
-              <div className="mt-3">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs text-gray-500 dark:text-gray-400">Monthly usage</span>
-                  <span className="text-xs text-gray-500 dark:text-gray-400">
-                    {keyInfo.usage} / {keyInfo.limit === 2147483647 ? '∞' : keyInfo.limit}
-                  </span>
-                </div>
-                {keyInfo.limit !== 2147483647 && (
-                  <div className="h-2 w-full rounded-full bg-gray-200 dark:bg-gray-700">
-                    <div
-                      className="h-2 rounded-full bg-indigo-600 transition-all"
-                      style={{ width: `${Math.min(100, (keyInfo.usage / keyInfo.limit) * 100)}%` }}
-                    />
-                  </div>
+              <div className="h-2.5 w-full rounded-full bg-gray-200 dark:bg-gray-700">
+                <div
+                  className={`h-2.5 rounded-full transition-all ${keyInfo.usage / keyInfo.limit > 0.9 ? 'bg-red-500' : keyInfo.usage / keyInfo.limit > 0.7 ? 'bg-amber-500' : 'bg-indigo-600'}`}
+                  style={{ width: `${Math.min(100, (keyInfo.usage / keyInfo.limit) * 100)}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between mt-1.5">
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                  <span className="font-semibold text-gray-800 dark:text-white">{keyInfo.remaining}</span> {t('api.remainingLabel')} · {t('api.resetLabel')}: {keyInfo.resetMonth}
+                </span>
+                {keyInfo.plan !== 'PRO' && (
+                  <a href="#" onClick={e => { e.preventDefault(); window.location.href = '/de/pricing' }}
+                    className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">
+                    {t('api.upgradeForMore')}
+                  </a>
                 )}
               </div>
             </div>
-          )}
-        </div>
+
+            {/* Stats grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 border-t border-gray-100 dark:border-gray-700">
+              <StatCard label={t('api.planLabel')} value={keyInfo.plan} />
+              <StatCard label={t('api.usageLabel')} value={String(keyInfo.usage)} />
+              <StatCard label={t('api.remainingLabel')} value={String(keyInfo.remaining)} />
+              <StatCard label={t('api.imagesPerRequest')} value={`max. ${keyInfo.maxFilesPerJob}`} />
+            </div>
+          </div>
+        ) : null}
       </section>
 
       {/* ── 3. Output formats ── */}

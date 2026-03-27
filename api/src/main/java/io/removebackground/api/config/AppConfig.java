@@ -3,18 +3,28 @@ package io.removebackground.api.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 
 import java.time.Duration;
-import java.util.concurrent.Executor;
+import java.util.concurrent.PriorityBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Configuration
 public class AppConfig {
 
     @Value("${app.worker.timeout-seconds:120}")
     private int workerTimeoutSeconds;
+
+    /**
+     * Number of concurrent worker threads.  With a single-process Python worker
+     * the bottleneck is the worker itself, so 4 concurrent callers is generous.
+     * Raise via {@code app.jobs.pool-size} if multiple workers are deployed.
+     */
+    @Value("${app.jobs.pool-size:4}")
+    private int jobPoolSize;
 
     @Bean
     public RestTemplate restTemplate(RestTemplateBuilder builder) {
@@ -24,14 +34,30 @@ public class AppConfig {
                 .build();
     }
 
+    /**
+     * Priority-aware job executor.
+     *
+     * <p>Uses a {@link PriorityBlockingQueue} so that PRO jobs are always
+     * dequeued before STARTER/FREE jobs when threads are busy.
+     *
+     * <p>Because {@link PriorityBlockingQueue} is unbounded, {@code maxPoolSize}
+     * must equal {@code corePoolSize} — the queue never fills, so extra threads
+     * beyond the core would never be created anyway.
+     */
     @Bean(name = "jobExecutor")
-    public Executor jobExecutor() {
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(4);
-        executor.setMaxPoolSize(8);
-        executor.setQueueCapacity(50);
-        executor.setThreadNamePrefix("job-worker-");
-        executor.initialize();
-        return executor;
+    public ThreadPoolExecutor jobExecutor() {
+        AtomicLong threadIndex = new AtomicLong(0);
+        return new ThreadPoolExecutor(
+                jobPoolSize,
+                jobPoolSize,
+                60L, TimeUnit.SECONDS,
+                new PriorityBlockingQueue<>(),
+                r -> {
+                    Thread t = new Thread(r,
+                            "job-worker-" + threadIndex.incrementAndGet());
+                    t.setDaemon(true);
+                    return t;
+                }
+        );
     }
 }

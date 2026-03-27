@@ -82,7 +82,7 @@ public class UserStripeController {
 
             return ResponseEntity.ok(Map.of("url", session.getUrl()));
         } catch (Exception e) {
-            log.error("User checkout error: {}", e.getMessage());
+            log.error("User checkout error", e);
             return ResponseEntity.status(500).body(Map.of("error", "Checkout failed: " + e.getMessage()));
         }
     }
@@ -107,7 +107,7 @@ public class UserStripeController {
             log.info("Subscription {} cancelled for user {}", subId, user.getEmail());
             return ResponseEntity.ok(Map.of("success", true));
         } catch (Exception e) {
-            log.error("Cancel subscription error: {}", e.getMessage());
+            log.error("Cancel subscription error", e);
             return ResponseEntity.status(500).body(Map.of("error", "Cancellation failed: " + e.getMessage()));
         }
     }

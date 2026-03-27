@@ -59,12 +59,18 @@ def health():
 @app.post("/process")
 async def process_image(
     file: UploadFile = File(...),
-    quality: str = "free",   # "free" = compressed/resized | "pro" = original resolution
+    quality: str = "free",          # "free" = compressed/resized | "pro" = original resolution
+    output_format: str = "png",     # "png" | "jpeg" | "webp"
     x_worker_secret: Optional[str] = Header(default=None),
 ):
-    """Remove background from an uploaded image. Returns transparent PNG bytes."""
+    """Remove background from an uploaded image. Returns the result in the requested format."""
     verify_secret(x_worker_secret)
-    logger.info(f"Processing file: {file.filename}, content_type: {file.content_type}, quality: {quality}")
+    fmt = output_format.lower().strip()
+    if fmt not in ("png", "jpeg", "jpg", "webp"):
+        fmt = "png"
+    if fmt == "jpg":
+        fmt = "jpeg"
+    logger.info(f"Processing file: {file.filename}, content_type: {file.content_type}, quality: {quality}, output_format: {fmt}")
 
     try:
         input_bytes = await file.read()
@@ -94,18 +100,35 @@ async def process_image(
         # BiRefNet has built-in high-quality edge detection — alpha matting not needed
         output_bytes = rembg.remove(input_bytes, session=session)
 
-        # Compress PNG output
+        # Convert to requested output format
         out_img = Image.open(io.BytesIO(output_bytes))
         buf = io.BytesIO()
-        out_img.save(buf, format="PNG", optimize=True, compress_level=compress_level)
+        if fmt == "jpeg":
+            # JPEG has no alpha — composite on white background
+            bg = Image.new("RGB", out_img.size, (255, 255, 255))
+            if out_img.mode in ("RGBA", "LA"):
+                bg.paste(out_img, mask=out_img.split()[-1])
+            else:
+                bg.paste(out_img)
+            bg.save(buf, format="JPEG", quality=90, optimize=True)
+            media_type = "image/jpeg"
+            filename = "result.jpg"
+        elif fmt == "webp":
+            out_img.save(buf, format="WEBP", lossless=False, quality=90, method=4)
+            media_type = "image/webp"
+            filename = "result.webp"
+        else:  # png (default)
+            out_img.save(buf, format="PNG", optimize=True, compress_level=compress_level)
+            media_type = "image/png"
+            filename = "result.png"
         output_bytes = buf.getvalue()
 
-        logger.info(f"Done: {file.filename} | quality={quality} | output={len(output_bytes)} bytes")
+        logger.info(f"Done: {file.filename} | quality={quality} | format={fmt} | output={len(output_bytes)} bytes")
 
         return Response(
             content=output_bytes,
-            media_type="image/png",
-            headers={"Content-Disposition": f"attachment; filename=result.png"},
+            media_type=media_type,
+            headers={"Content-Disposition": f"attachment; filename={filename}"},
         )
 
     except HTTPException:

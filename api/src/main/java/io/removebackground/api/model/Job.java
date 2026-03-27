@@ -13,6 +13,8 @@ public class Job {
     private final List<JobFile> files;
     /** "free" = compressed/resized, "pro" = original quality */
     private final String quality;
+    /** Numeric priority: 0 = PRO (highest), 1 = STARTER, 2 = FREE, 3 = anonymous */
+    private final int priority;
 
     public boolean isExpired(long ttlMinutes) {
         return createdAt.plusSeconds(ttlMinutes * 60).isBefore(Instant.now());

@@ -1,12 +1,14 @@
 package io.removebackground.api.service;
 
+import io.removebackground.api.config.PriorityRunnable;
 import io.removebackground.api.model.Job;
 import io.removebackground.api.model.JobFile;
 import io.removebackground.api.model.JobFile.FileStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -17,6 +19,7 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -27,6 +30,10 @@ public class JobService {
 
     private final WorkerClient workerClient;
     private final Map<String, Job> jobs = new ConcurrentHashMap<>();
+
+    @Autowired
+    @Qualifier("jobExecutor")
+    private Executor jobExecutor;
 
     private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
             "image/png", "image/jpeg", "image/webp"
@@ -64,11 +71,13 @@ public class JobService {
         }
 
         String resolvedQuality = (quality != null && !quality.isBlank()) ? quality : "free";
-        Job job = new Job(jobId, jobFiles, resolvedQuality);
+        int priority = PriorityRunnable.priorityFor(resolvedQuality);
+        Job job = new Job(jobId, jobFiles, resolvedQuality, priority);
         jobs.put(jobId, job);
-        log.info("Created job {} with {} files [quality={}]", jobId, files.size(), resolvedQuality);
+        log.info("Created job {} with {} files [quality={}, priority={}]",
+                jobId, files.size(), resolvedQuality, priority);
 
-        processJobAsync(job);
+        jobExecutor.execute(new PriorityRunnable(priority, () -> processJobInternal(job)));
         return job;
     }
 
@@ -78,8 +87,7 @@ public class JobService {
 
     private static final int MAX_RETRIES = 3;
 
-    @Async("jobExecutor")
-    public void processJobAsync(Job job) {
+    private void processJobInternal(Job job) {
         for (JobFile jf : job.getFiles()) {
             jf.setStatus(FileStatus.PROCESSING);
             try {
@@ -89,8 +97,8 @@ public class JobService {
                 log.info("Job {} / file {} done", job.getId(), jf.getId());
             } catch (Exception e) {
                 jf.setStatus(FileStatus.ERROR);
-                jf.setErrorMessage("Verarbeitung fehlgeschlagen nach " + MAX_RETRIES + " Versuchen.");
-                log.error("Job {} / file {} failed after {} retries: {}", job.getId(), jf.getId(), MAX_RETRIES, e.getMessage());
+                jf.setErrorMessage("Processing failed after " + MAX_RETRIES + " attempts.");
+                log.error("Job {} / file {} failed after {} retries", job.getId(), jf.getId(), MAX_RETRIES, e);
             }
         }
     }
@@ -238,33 +246,28 @@ public class JobService {
 
     private void validateFiles(List<MultipartFile> files, String quality) {
         if (files == null || files.isEmpty()) {
-            throw new IllegalArgumentException("Mindestens eine Datei erforderlich.");
+            throw new IllegalArgumentException("AT_LEAST_ONE_FILE_REQUIRED");
         }
         int maxFiles = maxFilesForQuality(quality);
         if (files.size() > maxFiles) {
-            throw new IllegalArgumentException(
-                    "Maximal " + maxFiles + " Dateien pro Job erlaubt.");
+            throw new IllegalArgumentException("TOO_MANY_FILES:" + maxFiles);
         }
         long maxBytes = maxBytesForQuality(quality);
         for (MultipartFile file : files) {
             String ct = file.getContentType();
             if (ct == null || !ALLOWED_CONTENT_TYPES.contains(ct)) {
-                throw new IllegalArgumentException(
-                        "Nicht erlaubter Dateityp: " + ct + ". Erlaubt: PNG, JPG, WebP.");
+                throw new IllegalArgumentException("UNSUPPORTED_FILE_TYPE:" + file.getOriginalFilename());
             }
             if (file.getSize() > maxBytes) {
-                throw new IllegalArgumentException(
-                        "Datei " + file.getOriginalFilename() + " überschreitet " + (maxBytes / 1024 / 1024) + " MB.");
+                throw new IllegalArgumentException("FILE_TOO_LARGE:" + file.getOriginalFilename() + ":" + (maxBytes / 1024 / 1024));
             }
             // Verify the bytes are actually a valid image
             try {
                 if (ImageIO.read(new ByteArrayInputStream(file.getBytes())) == null) {
-                    throw new IllegalArgumentException(
-                            "Datei " + file.getOriginalFilename() + " ist kein lesbares Bild.");
+                    throw new IllegalArgumentException("UNREADABLE_IMAGE:" + file.getOriginalFilename());
                 }
             } catch (IOException e) {
-                throw new IllegalArgumentException(
-                        "Datei " + file.getOriginalFilename() + " konnte nicht gelesen werden.");
+                throw new IllegalArgumentException("FILE_READ_ERROR:" + file.getOriginalFilename());
             }
         }
     }

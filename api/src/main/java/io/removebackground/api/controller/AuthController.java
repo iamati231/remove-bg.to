@@ -111,22 +111,38 @@ public class AuthController {
                 .map(user -> {
                     var map = new java.util.LinkedHashMap<String, Object>();
                     map.put("email", user.getEmail());
+                    map.put("firstName", user.getFirstName());
+                    map.put("lastName", user.getLastName());
                     map.put("plan", user.getPlan().name());
                     map.put("maxFileSizeMb", user.getPlan().maxFileSizeBytes() / 1024 / 1024);
                     map.put("maxFilesPerJob", user.getPlan().maxFilesPerJob());
                     map.put("hdDownloadAvailable", user.getPlan() == User.Plan.FREE && user.isHdCreditAvailable());
                     map.put("emailVerified", user.isEmailVerified());
                     map.put("monthlyImagesRemaining", user.monthlyImagesRemaining());
+                    map.put("monthlyJobLimit", user.monthlyJobLimit());
+                    map.put("monthlyApiJobCount", user.getMonthlyApiJobCount());
+                    map.put("monthlyUiJobCount", user.getMonthlyUiJobCount());
                     return ResponseEntity.ok(map);
                 })
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PutMapping("/profile")
+    public ResponseEntity<?> updateProfile(@RequestBody Map<String, String> body, Authentication auth) {
+        if (auth == null) return ResponseEntity.status(401).body(Map.of("error", "Not authenticated"));
+        String firstName = body.getOrDefault("firstName", "").trim();
+        String lastName  = body.getOrDefault("lastName",  "").trim();
+        userService.updateProfile(auth.getName(),
+                firstName.isBlank() ? null : firstName,
+                lastName.isBlank()  ? null : lastName);
+        return ResponseEntity.ok(Map.of("success", true));
     }
 
     @GetMapping("/verify/{token}")
     public ResponseEntity<?> verifyEmail(@PathVariable String token) {
         boolean ok = userService.verifyEmail(token);
         if (ok) return ResponseEntity.ok(Map.of("success", true));
-        return ResponseEntity.badRequest().body(Map.of("error", "Token ungültig oder abgelaufen."));
+        return ResponseEntity.badRequest().body(Map.of("error", "INVALID_OR_EXPIRED_TOKEN"));
     }
 
     @PostMapping("/forgot-password")
@@ -151,6 +167,22 @@ public class AuthController {
         boolean ok = userService.resetPassword(token, newPassword);
         if (ok) return ResponseEntity.ok(Map.of("success", true));
         return ResponseEntity.badRequest().body(Map.of("error", "Token ungültig oder abgelaufen."));
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<?> changePassword(@RequestBody Map<String, String> body, Authentication auth) {
+        if (auth == null) return ResponseEntity.status(401).body(Map.of("error", "Authentication required."));
+        String currentPassword = body.getOrDefault("currentPassword", "");
+        String newPassword = body.getOrDefault("newPassword", "");
+        if (currentPassword.isBlank() || newPassword.length() < 8) {
+            return ResponseEntity.badRequest().body(Map.of("error", "INVALID_INPUT"));
+        }
+        try {
+            userService.changePassword(auth.getName(), currentPassword, newPassword);
+            return ResponseEntity.ok(Map.of("success", true));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
     @PostMapping("/resend-verification")

@@ -105,6 +105,13 @@
       <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
       <version>2.6.0</version>
     </dependency>
+
+    <!-- WebP ImageIO support (TwelveMonkeys) -->
+    <dependency>
+      <groupId>com.twelvemonkeys.imageio</groupId>
+      <artifactId>imageio-webp</artifactId>
+      <version>3.11.0</version>
+    </dependency>
   </dependencies>
 
   <build>

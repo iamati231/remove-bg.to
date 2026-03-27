@@ -26,7 +26,7 @@ public class User {
             return switch (this) {
                 case PRO -> 10;
                 case STARTER -> 5;
-                default -> 5;
+                default -> 1;
             };
         }
     }
@@ -60,8 +60,17 @@ public class User {
     private String resetPasswordToken;
     private Instant resetPasswordTokenExpiry;
 
-    // Monthly image processing counter (resets each calendar month, UTC)
+    // Optional display name
+    private String firstName;
+    private String lastName;
+
+    // Monthly job counter — total (used for limit checks) and source breakdown
+    @Column(nullable = false, columnDefinition = "integer default 0")
     private int monthlyImageCount = 0;
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private int monthlyApiJobCount = 0;
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private int monthlyUiJobCount  = 0;
     private Instant monthlyImageResetAt;
 
     public boolean isHdCreditAvailable() {
@@ -80,30 +89,49 @@ public class User {
         this.createdAt = Instant.now();
     }
 
-    /** Returns remaining images this month. FREE plan = 50/month; paid plans = Integer.MAX_VALUE */
+    /** Monthly request limit per plan. */
+    public int monthlyJobLimit() {
+        return switch (plan) {
+            case PRO     -> 5000;
+            case STARTER -> 500;
+            default      -> 50;
+        };
+    }
+
+    /** Returns remaining requests this month (all plans). */
     public int monthlyImagesRemaining() {
-        if (plan != Plan.FREE) return Integer.MAX_VALUE;
         resetMonthlyCountIfNeeded();
-        return Math.max(0, 50 - monthlyImageCount);
+        return Math.max(0, monthlyJobLimit() - monthlyImageCount);
     }
 
     private void resetMonthlyCountIfNeeded() {
         var now = java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC);
         if (monthlyImageResetAt == null) {
             monthlyImageResetAt = now.toInstant();
-            monthlyImageCount = 0;
+            monthlyImageCount   = 0;
+            monthlyApiJobCount  = 0;
+            monthlyUiJobCount   = 0;
             return;
         }
         var resetAt = java.time.ZonedDateTime.ofInstant(monthlyImageResetAt, java.time.ZoneOffset.UTC);
-        // Reset if different calendar month
         if (resetAt.getYear() != now.getYear() || resetAt.getMonthValue() != now.getMonthValue()) {
-            monthlyImageCount = 0;
+            monthlyImageCount   = 0;
+            monthlyApiJobCount  = 0;
+            monthlyUiJobCount   = 0;
             monthlyImageResetAt = now.toInstant();
         }
     }
 
-    public void incrementMonthlyImageCount(int count) {
+    /** source: "API" or "UI" */
+    public void incrementMonthlyImageCount(int count, String source) {
         resetMonthlyCountIfNeeded();
         this.monthlyImageCount += count;
+        if ("API".equals(source)) this.monthlyApiJobCount += count;
+        else                       this.monthlyUiJobCount  += count;
+    }
+
+    /** Backward-compatible overload — defaults to UI */
+    public void incrementMonthlyImageCount(int count) {
+        incrementMonthlyImageCount(count, "UI");
     }
 }

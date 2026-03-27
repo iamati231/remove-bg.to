@@ -27,9 +27,10 @@ public class WorkerClient {
     private String workerSecret;
 
     /**
-     * Sends an image file to the rembg worker and returns the processed PNG bytes.
+     * Sends an image file to the rembg worker and returns the processed bytes.
+     * @param outputFormat desired output format: "png" (default), "jpeg", or "webp"
      */
-    public byte[] processImage(Path inputPath, String filename, String quality) throws Exception {
+    public byte[] processImage(Path inputPath, String filename, String quality, String outputFormat) throws Exception {
         byte[] imageBytes = Files.readAllBytes(inputPath);
 
         MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
@@ -50,10 +51,11 @@ public class WorkerClient {
         HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
 
         String q = (quality != null && !quality.isBlank()) ? quality : "free";
-        log.debug("Sending {} ({} bytes) to worker [quality={}]", filename, imageBytes.length, q);
+        String fmt = (outputFormat != null && !outputFormat.isBlank()) ? outputFormat : "png";
+        log.debug("Sending {} ({} bytes) to worker [quality={}, format={}]", filename, imageBytes.length, q, fmt);
 
         ResponseEntity<byte[]> response = restTemplate.exchange(
-                workerUrl + "/process?quality=" + q,
+                workerUrl + "/process?quality=" + q + "&output_format=" + fmt,
                 HttpMethod.POST,
                 requestEntity,
                 byte[].class
@@ -65,5 +67,10 @@ public class WorkerClient {
 
         log.debug("Worker returned {} bytes for {}", response.getBody().length, filename);
         return response.getBody();
+    }
+
+    /** Convenience overload — defaults to PNG output (used by v1 job pipeline). */
+    public byte[] processImage(Path inputPath, String filename, String quality) throws Exception {
+        return processImage(inputPath, filename, quality, "png");
     }
 }
