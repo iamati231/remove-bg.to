@@ -1,9 +1,13 @@
 package io.removebackground.api.service;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import io.removebackground.api.config.PriorityRunnable;
 import io.removebackground.api.model.Job;
 import io.removebackground.api.model.JobFile;
 import io.removebackground.api.model.JobFile.FileStatus;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +24,7 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -29,11 +34,50 @@ import java.util.zip.ZipOutputStream;
 public class JobService {
 
     private final WorkerClient workerClient;
+    private final MeterRegistry meterRegistry;
     private final Map<String, Job> jobs = new ConcurrentHashMap<>();
 
     @Autowired
     @Qualifier("jobExecutor")
     private Executor jobExecutor;
+
+    // Metrics
+    private Counter jobsCreatedCounter;
+    private Counter jobsFailedCounter;
+    private Timer workerLatencyTimer;
+
+    @PostConstruct
+    void initMetrics() {
+        // Active jobs in memory
+        io.micrometer.core.instrument.Gauge.builder("rembg.jobs.active", jobs, Map::size)
+                .description("Number of jobs currently held in memory")
+                .register(meterRegistry);
+
+        // Job executor queue depth (pending tasks waiting for a thread)
+        if (jobExecutor instanceof ThreadPoolExecutor tpe) {
+            io.micrometer.core.instrument.Gauge.builder("rembg.jobs.queue_depth", tpe,
+                            e -> e.getQueue().size())
+                    .description("Number of jobs queued in the priority executor")
+                    .register(meterRegistry);
+            io.micrometer.core.instrument.Gauge.builder("rembg.jobs.active_threads", tpe,
+                            ThreadPoolExecutor::getActiveCount)
+                    .description("Number of job executor threads currently processing a job")
+                    .register(meterRegistry);
+        }
+
+        jobsCreatedCounter = Counter.builder("rembg.jobs.created")
+                .description("Total number of jobs created")
+                .register(meterRegistry);
+
+        jobsFailedCounter = Counter.builder("rembg.jobs.failed")
+                .description("Total number of job files that failed processing")
+                .register(meterRegistry);
+
+        workerLatencyTimer = Timer.builder("rembg.worker.latency")
+                .description("Time spent waiting for the rembg worker to process an image")
+                .publishPercentiles(0.5, 0.90, 0.99)
+                .register(meterRegistry);
+    }
 
     private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
             "image/png", "image/jpeg", "image/webp"
@@ -49,7 +93,7 @@ public class JobService {
     // Create Job
     // -------------------------------------------------------------------------
 
-    public Job createJob(List<MultipartFile> files, String quality) throws IOException {
+    public Job createJob(List<MultipartFile> files, String quality, String ownerEmail) throws IOException {
         validateFiles(files, quality);
 
         String jobId = UUID.randomUUID().toString();
@@ -72,10 +116,12 @@ public class JobService {
 
         String resolvedQuality = (quality != null && !quality.isBlank()) ? quality : "free";
         int priority = PriorityRunnable.priorityFor(resolvedQuality);
-        Job job = new Job(jobId, jobFiles, resolvedQuality, priority);
+        Job job = new Job(jobId, jobFiles, resolvedQuality, priority, ownerEmail);
         jobs.put(jobId, job);
-        log.info("Created job {} with {} files [quality={}, priority={}]",
-                jobId, files.size(), resolvedQuality, priority);
+        log.info("Created job {} with {} files [quality={}, priority={}, owner={}]",
+                jobId, files.size(), resolvedQuality, priority,
+                ownerEmail != null ? ownerEmail : "anonymous");
+        jobsCreatedCounter.increment();
 
         jobExecutor.execute(new PriorityRunnable(priority, () -> processJobInternal(job)));
         return job;
@@ -107,9 +153,13 @@ public class JobService {
         Exception last = null;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
-                return workerClient.processImage(jf.getInputPath(), jf.getOriginalName(), quality);
+                long start = System.nanoTime();
+                byte[] result = workerClient.processImage(jf.getInputPath(), jf.getOriginalName(), quality);
+                workerLatencyTimer.record(System.nanoTime() - start, java.util.concurrent.TimeUnit.NANOSECONDS);
+                return result;
             } catch (Exception e) {
                 last = e;
+                jobsFailedCounter.increment();
                 log.warn("Attempt {}/{} failed for file {}: {}", attempt, maxAttempts, jf.getId(), e.getMessage());
                 if (attempt < maxAttempts) {
                     try {
@@ -175,36 +225,52 @@ public class JobService {
                 .filter(Files::exists);
     }
 
-    public Optional<byte[]> buildZip(String jobId) throws IOException {
+    /**
+     * Returns the list of completed files for the given job, or empty if the job
+     * does not exist or has no completed files. Callers stream directly to the
+     * response via {@link #streamZip(String, java.io.OutputStream)}.
+     */
+    public Optional<List<JobFile>> getZipFiles(String jobId) {
         Job job = jobs.get(jobId);
         if (job == null) return Optional.empty();
-
-        List<JobFile> doneFiles = job.getFiles().stream()
+        List<JobFile> done = job.getFiles().stream()
                 .filter(f -> f.getStatus() == FileStatus.DONE && Files.exists(f.getOutputPath()))
                 .toList();
-        if (doneFiles.isEmpty()) return Optional.empty();
+        return done.isEmpty() ? Optional.empty() : Optional.of(done);
+    }
 
-        java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-        try (ZipOutputStream zip = new ZipOutputStream(baos)) {
-            for (JobFile f : doneFiles) {
+    /**
+     * Writes a ZIP of all completed output files for the job directly to {@code out}.
+     * Uses streaming — no full in-memory buffer is needed.
+     */
+    public void streamZip(String jobId, java.io.OutputStream out) throws IOException {
+        List<JobFile> doneFiles = getZipFiles(jobId).orElse(List.of());
+        try (ZipOutputStream zip = new ZipOutputStream(out)) {
+            for (int i = 0; i < doneFiles.size(); i++) {
+                JobFile f = doneFiles.get(i);
                 String baseName = f.getOriginalName().replaceAll("\\.[^.]+$", "");
-                zip.putNextEntry(new ZipEntry(baseName + "_no-bg.png"));
-                zip.write(Files.readAllBytes(f.getOutputPath()));
+                // Deduplicate entries when filenames clash
+                String entryName = (i == 0 ? baseName : baseName + "_" + i) + "_no-bg.png";
+                zip.putNextEntry(new ZipEntry(entryName));
+                Files.copy(f.getOutputPath(), zip);
                 zip.closeEntry();
             }
         }
-        return Optional.of(baos.toByteArray());
     }
 
     // -------------------------------------------------------------------------
     // Delete
     // -------------------------------------------------------------------------
 
-    public boolean deleteJob(String jobId) {
-        Job job = jobs.remove(jobId);
-        if (job == null) return false;
+    public enum DeleteResult { DELETED, NOT_FOUND, FORBIDDEN }
+
+    public DeleteResult deleteJob(String jobId, String requestingEmail) {
+        Job job = jobs.get(jobId);
+        if (job == null) return DeleteResult.NOT_FOUND;
+        if (!job.isOwnedBy(requestingEmail)) return DeleteResult.FORBIDDEN;
+        jobs.remove(jobId);
         deleteJobFiles(jobId);
-        return true;
+        return DeleteResult.DELETED;
     }
 
     // -------------------------------------------------------------------------

@@ -36,7 +36,7 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
 
   const handleSubmit = async () => {
     setError('')
-    if (!email.includes('@') || password.length < 8) {
+    if (!email.includes('@') || password.length < 1) {
       setError(t('auth.validationError'))
       return
     }
@@ -73,11 +73,14 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
       const codeMap: Record<string, string> = {
         EMAIL_ALREADY_REGISTERED: t('auth.errorEmailAlreadyRegistered'),
         INVALID_CREDENTIALS: t('auth.errorInvalidCredentials'),
+        ACCOUNT_LOCKED: t('auth.errorAccountLocked'),
         INVALID_INPUT: t('auth.errorInvalidInput'),
         USER_NOT_FOUND: t('auth.errorUserNotFound'),
         TOO_MANY_ATTEMPTS: t('auth.validationError'),
+        PASSWORD_TOO_SHORT: t('auth.errorPasswordTooWeak'),
+        PASSWORD_TOO_WEAK: t('auth.errorPasswordTooWeak'),
       }
-      setError(codeMap[raw] ?? raw)
+      setError(codeMap[raw] ?? t('auth.errorInvalidInput'))
     } finally {
       setLoading(false)
     }

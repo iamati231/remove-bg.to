@@ -10,7 +10,9 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 
 @Slf4j
 @Component
@@ -46,6 +48,7 @@ public class JwtUtil {
     public String generate(String email) {
         long now = System.currentTimeMillis();
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())   // jti — used for blacklisting
                 .subject(email)
                 .issuedAt(new Date(now))
                 .expiration(new Date(now + (long) expiryDays * 24 * 60 * 60 * 1000))
@@ -53,18 +56,31 @@ public class JwtUtil {
                 .compact();
     }
 
-    public String extractEmail(String token) {
+    private io.jsonwebtoken.Claims parseClaims(String token) {
         return Jwts.parser()
                 .verifyWith(key())
                 .build()
                 .parseSignedClaims(token)
-                .getPayload()
-                .getSubject();
+                .getPayload();
+    }
+
+    public String extractEmail(String token) {
+        return parseClaims(token).getSubject();
+    }
+
+    /** Returns the JWT ID (jti) used as the Redis blacklist key. */
+    public String extractJti(String token) {
+        return parseClaims(token).getId();
+    }
+
+    /** Returns the token's expiry instant (used to compute Redis TTL). */
+    public Instant extractExpiry(String token) {
+        return parseClaims(token).getExpiration().toInstant();
     }
 
     public boolean isValid(String token) {
         try {
-            extractEmail(token);
+            parseClaims(token);
             return true;
         } catch (JwtException | IllegalArgumentException e) {
             log.debug("Invalid JWT: {}", e.getMessage());

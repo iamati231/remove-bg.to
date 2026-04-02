@@ -19,13 +19,30 @@ services:
     depends_on:
       - api
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes --appendfsync everysec --maxmemory 256mb --maxmemory-policy volatile-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   api:
     build: ./api
     restart: unless-stopped
     depends_on:
       worker:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
+      # When running multiple worker replicas, put a load-balancer in front and
+      # set WORKER_URL to its address (e.g. http://worker-lb:5000).
+      # With a single replica the default docker DNS round-robin is used.
       - WORKER_URL=http://worker:5000
       - WORKER_SECRET=${WORKER_SECRET}
       - STORAGE_PATH=/tmp/rembg-storage
@@ -37,6 +54,11 @@ services:
       - APP_SWAGGER_ENABLED=false
       - JWT_COOKIE_SECURE=true
       - JWT_COOKIE_SAME_SITE=Strict
+      # Raise pool size when scaling workers: one thread per worker replica is optimal.
+      # Default 4 matches the default WORKER_REPLICAS=1 (4 = small burst buffer).
+      - APP_JOBS_POOL_SIZE=${WORKER_REPLICAS:-1}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
     volumes:
       - storage:/tmp/rembg-storage
     healthcheck:
@@ -49,8 +71,17 @@ services:
   worker:
     build: ./worker
     restart: unless-stopped
+    # Scale horizontally: docker compose up --scale worker=3
+    # Or set WORKER_REPLICAS in .env and use: docker compose up --scale worker=${WORKER_REPLICAS:-1}
+    deploy:
+      replicas: ${WORKER_REPLICAS:-1}
+      resources:
+        limits:
+          # BiRefNet is memory-hungry — cap at 4 GB per replica.
+          # Adjust based on available host RAM.
+          memory: 4g
     environment:
-      - MODEL_NAME=birefnet-general
+      - MODEL_NAME=${WORKER_MODEL:-birefnet-general}
       - WORKER_SECRET=${WORKER_SECRET}
     volumes:
       - model_cache:/root/.u2net
@@ -64,5 +95,6 @@ services:
 volumes:
   storage:
   model_cache:
+  redis_data:
   caddy_data:
   caddy_config:

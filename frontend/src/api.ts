@@ -69,3 +69,75 @@ export async function cancelSubscription(): Promise<void> {
   const data = await res.json()
   if (!res.ok) throw new Error(data.error || 'Cancellation failed')
 }
+
+// ── Admin ─────────────────────────────────────────────────────────────────────
+
+export interface AdminUser {
+  id: string
+  email: string
+  firstName: string | null
+  lastName: string | null
+  registeredAt: string      // ISO timestamp
+  lastLoginAt: string | null
+  plan: 'FREE' | 'STARTER' | 'PRO'
+  emailVerified: boolean
+  admin: boolean
+  monthlyUsageTotal: number
+  monthlyUsageApi: number
+  monthlyUsageUi: number
+  monthlyLimit: number
+  monthlyRemaining: number
+  stripeCustomerId: string | null
+  stripeSubscriptionId: string | null
+  apiKeyToken: string | null
+  apiKeyPlan: string | null
+  apiKeyMonthlyUsage: number | null
+  apiKeyMonthlyLimit: number | null
+  apiKeyRemaining: number | null
+  apiKeyResetMonth: string | null
+  locked: boolean
+  lockReason: string | null
+  deletedAt: string | null
+}
+
+export async function fetchAdminUsers(): Promise<AdminUser[]> {
+  const res = await fetch(`${BASE}/admin/users`, { credentials: 'include' })
+  if (!res.ok) throw new Error(`Admin fetch failed: ${res.status}`)
+  return res.json()
+}
+
+export async function fetchAdminUser(id: string): Promise<AdminUser> {
+  const res = await fetch(`${BASE}/admin/users/${id}`, { credentials: 'include' })
+  if (!res.ok) throw new Error(`Admin fetch failed: ${res.status}`)
+  return res.json()
+}
+
+export async function adminChangePlan(id: string, plan: 'FREE' | 'STARTER' | 'PRO'): Promise<AdminUser> {
+  const res = await fetch(`${BASE}/admin/users/${id}/plan`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ plan }),
+  })
+  if (!res.ok) throw new Error(`Plan change failed: ${res.status}`)
+  return res.json()
+}
+
+export async function adminSetLocked(id: string, locked: boolean, reason?: string): Promise<AdminUser> {
+  const res = await fetch(`${BASE}/admin/users/${id}/lock`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ locked, reason: reason ?? null }),
+  })
+  if (!res.ok) throw new Error(`Lock change failed: ${res.status}`)
+  return res.json()
+}
+
+export async function adminDeleteUser(id: string): Promise<void> {
+  const res = await fetch(`${BASE}/admin/users/${id}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  })
+  if (!res.ok) throw new Error(`Delete failed: ${res.status}`)
+}

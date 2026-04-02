@@ -64,6 +64,19 @@ public class User {
     private String firstName;
     private String lastName;
 
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private boolean admin = false;
+
+    private Instant lastLoginAt;
+
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private boolean locked = false;
+
+    private String lockReason;
+
+    /** Non-null = soft-deleted; the account is inactive. */
+    private Instant deletedAt;
+
     // Monthly job counter — total (used for limit checks) and source breakdown
     @Column(nullable = false, columnDefinition = "integer default 0")
     private int monthlyImageCount = 0;

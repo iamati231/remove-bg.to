@@ -1,9 +1,12 @@
 package io.removebackground.api.controller;
 
 import io.removebackground.api.model.User;
+import io.removebackground.api.security.JwtUtil;
 import io.removebackground.api.service.ClientIpService;
+import io.removebackground.api.service.JwtBlacklistService;
 import io.removebackground.api.service.LoginAttemptService;
 import io.removebackground.api.service.UserService;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +27,8 @@ public class AuthController {
     private final UserService userService;
     private final LoginAttemptService loginAttemptService;
     private final ClientIpService clientIpService;
+    private final JwtUtil jwtUtil;
+    private final JwtBlacklistService jwtBlacklistService;
 
     @Value("${app.jwt.cookie-name:auth_token}")
     private String jwtCookieName;
@@ -41,7 +46,7 @@ public class AuthController {
         String email = body.getOrDefault("email", "").trim().toLowerCase();
         String password = body.getOrDefault("password", "");
         String lang = body.getOrDefault("lang", "de");
-        if (email.isBlank() || !email.contains("@") || password.length() < 8) {
+        if (email.isBlank() || !email.contains("@") || password.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "INVALID_INPUT"));
         }
 
@@ -87,7 +92,11 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<?> logout(HttpServletResponse response) {
+    public ResponseEntity<?> logout(HttpServletRequest request, HttpServletResponse response) {
+        String token = resolveCookieToken(request);
+        if (token != null && jwtUtil.isValid(token)) {
+            jwtBlacklistService.blacklist(jwtUtil.extractJti(token), jwtUtil.extractExpiry(token));
+        }
         clearAuthCookie(response);
         return ResponseEntity.ok(Map.of("success", true));
     }
@@ -122,6 +131,7 @@ public class AuthController {
                     map.put("monthlyJobLimit", user.monthlyJobLimit());
                     map.put("monthlyApiJobCount", user.getMonthlyApiJobCount());
                     map.put("monthlyUiJobCount", user.getMonthlyUiJobCount());
+                    map.put("admin", user.isAdmin());
                     return ResponseEntity.ok(map);
                 })
                 .orElse(ResponseEntity.notFound().build());
@@ -146,7 +156,12 @@ public class AuthController {
     }
 
     @PostMapping("/forgot-password")
-    public ResponseEntity<?> forgotPassword(@RequestBody Map<String, String> body) {
+    public ResponseEntity<?> forgotPassword(@RequestBody Map<String, String> body,
+                                            HttpServletRequest request) {
+        String ip = clientIpService.resolve(request);
+        if (loginAttemptService.isBlocked(ip)) {
+            return ResponseEntity.status(429).body(Map.of("error", "TOO_MANY_ATTEMPTS"));
+        }
         String email = body.getOrDefault("email", "").trim().toLowerCase();
         String lang = body.getOrDefault("lang", "de");
         if (email.isBlank() || !email.contains("@")) {
@@ -161,8 +176,8 @@ public class AuthController {
     public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> body) {
         String token = body.getOrDefault("token", "");
         String newPassword = body.getOrDefault("password", "");
-        if (token.isBlank() || newPassword.length() < 8) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Token und Passwort (min. 8 Zeichen) erforderlich."));
+        if (token.isBlank() || newPassword.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Token und Passwort erforderlich."));
         }
         boolean ok = userService.resetPassword(token, newPassword);
         if (ok) return ResponseEntity.ok(Map.of("success", true));
@@ -170,15 +185,22 @@ public class AuthController {
     }
 
     @PostMapping("/change-password")
-    public ResponseEntity<?> changePassword(@RequestBody Map<String, String> body, Authentication auth) {
+    public ResponseEntity<?> changePassword(@RequestBody Map<String, String> body,
+                                            Authentication auth,
+                                            HttpServletRequest request) {
         if (auth == null) return ResponseEntity.status(401).body(Map.of("error", "Authentication required."));
         String currentPassword = body.getOrDefault("currentPassword", "");
         String newPassword = body.getOrDefault("newPassword", "");
-        if (currentPassword.isBlank() || newPassword.length() < 8) {
+        if (currentPassword.isBlank() || newPassword.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "INVALID_INPUT"));
         }
         try {
             userService.changePassword(auth.getName(), currentPassword, newPassword);
+            // Invalidate the current token — the client must re-login with the new password
+            String token = resolveCookieToken(request);
+            if (token != null && jwtUtil.isValid(token)) {
+                jwtBlacklistService.blacklist(jwtUtil.extractJti(token), jwtUtil.extractExpiry(token));
+            }
             return ResponseEntity.ok(Map.of("success", true));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -186,7 +208,13 @@ public class AuthController {
     }
 
     @PostMapping("/resend-verification")
-    public ResponseEntity<?> resendVerification(@RequestBody Map<String, String> body, Authentication auth) {
+    public ResponseEntity<?> resendVerification(@RequestBody Map<String, String> body,
+                                                Authentication auth,
+                                                HttpServletRequest request) {
+        String ip = clientIpService.resolve(request);
+        if (loginAttemptService.isBlocked(ip)) {
+            return ResponseEntity.status(429).body(Map.of("error", "TOO_MANY_ATTEMPTS"));
+        }
         String email = auth != null ? auth.getName() : body.getOrDefault("email", "");
         String lang = body.getOrDefault("lang", "de");
         try {
@@ -210,6 +238,18 @@ public class AuthController {
             cookie.append("; Domain=").append(jwtCookieDomain.trim());
         }
         response.addHeader("Set-Cookie", cookie.toString());
+    }
+
+    /** Extracts the raw JWT string from the HttpOnly auth cookie, or null if absent. */
+    private String resolveCookieToken(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) return null;
+        for (Cookie cookie : cookies) {
+            if (jwtCookieName.equals(cookie.getName())) {
+                return cookie.getValue();
+            }
+        }
+        return null;
     }
 
     private void clearAuthCookie(HttpServletResponse response) {

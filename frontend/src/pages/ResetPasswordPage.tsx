@@ -14,7 +14,7 @@ export function ResetPasswordPage({ token, onBack }: Props) {
   const [error, setError] = useState('')
 
   const handleSubmit = async () => {
-    if (password.length < 8) return
+    if (!password) return
     setLoading(true)
     setError('')
     try {
@@ -27,7 +27,12 @@ export function ResetPasswordPage({ token, onBack }: Props) {
       if (res.ok && data.success) {
         setSuccess(true)
       } else {
-        setError(data.error || t('auth.resetPasswordError'))
+        const code: string = data.error ?? ''
+        const codeMap: Record<string, string> = {
+          PASSWORD_TOO_SHORT: t('auth.errorPasswordTooWeak'),
+          PASSWORD_TOO_WEAK: t('auth.errorPasswordTooWeak'),
+        }
+        setError(codeMap[code] ?? t('auth.resetPasswordError'))
       }
     } catch {
       setError('Network error')

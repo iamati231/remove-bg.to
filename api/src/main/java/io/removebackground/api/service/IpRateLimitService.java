@@ -1,99 +1,71 @@
 package io.removebackground.api.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.annotation.PostConstruct;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.time.Duration;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * IP-based daily rate limiter backed by Redis.
+ *
+ * <p>Key format: {@code ratelimit:ip:<yyyy-MM-dd>:<ip>}
+ * TTL is set to 25 hours on first increment — the key expires automatically
+ * the following day, so no cleanup scheduler is needed.
+ *
+ * <p><b>Fail-open:</b> if Redis is unavailable, all checks return "not limited"
+ * so the application continues to serve requests without disruption.
+ */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class IpRateLimitService {
 
-    private record IpUsage(int count, int year, int month, int day) {}
-
-    private final ConcurrentHashMap<String, IpUsage> usage = new ConcurrentHashMap<>();
     private static final int FREE_LIMIT = 5;
+    private static final Duration KEY_TTL = Duration.ofHours(25);
 
-    private final ObjectMapper objectMapper;
-    private final Path storageFile;
+    private final StringRedisTemplate redis;
 
-    public IpRateLimitService(
-            ObjectMapper objectMapper,
-            @Value("${app.storage.path:/tmp/rembg-storage}") String storagePath
-    ) {
-        this.objectMapper = objectMapper;
-        this.storageFile = Path.of(storagePath, "ip-rate-limit.json");
-    }
-
-    @PostConstruct
-    void load() {
-        try {
-            Files.createDirectories(storageFile.getParent());
-            if (!Files.exists(storageFile)) {
-                return;
-            }
-            Map<String, IpUsage> loaded = objectMapper.readValue(storageFile.toFile(), new TypeReference<>() {});
-            usage.clear();
-            usage.putAll(loaded);
-            log.info("Loaded {} IP rate-limit records", usage.size());
-        } catch (Exception e) {
-            log.warn("Could not load IP rate-limit state: {}", e.getMessage());
-        }
+    private String key(String ip) {
+        String date = LocalDate.now(ZoneOffset.UTC).toString(); // e.g. "2026-03-29"
+        return "ratelimit:ip:" + date + ":" + ip;
     }
 
     public boolean isLimitReached(String ip) {
-        IpUsage u = usage.get(ip);
-        if (u == null) return false;
-        var now = ZonedDateTime.now(ZoneOffset.UTC);
-        if (u.year() != now.getYear() || u.month() != now.getMonthValue() || u.day() != now.getDayOfMonth()) return false;
-        return u.count() >= FREE_LIMIT;
+        try {
+            String val = redis.opsForValue().get(key(ip));
+            if (val == null) return false;
+            return Integer.parseInt(val) >= FREE_LIMIT;
+        } catch (Exception e) {
+            log.warn("Redis unavailable (isLimitReached) — failing open: {}", e.getMessage());
+            return false;
+        }
     }
 
     public void increment(String ip, int count) {
-        var now = ZonedDateTime.now(ZoneOffset.UTC);
-        usage.merge(ip, new IpUsage(count, now.getYear(), now.getMonthValue(), now.getDayOfMonth()), (existing, newVal) -> {
-            if (existing.year() != now.getYear() || existing.month() != now.getMonthValue() || existing.day() != now.getDayOfMonth()) {
-                return new IpUsage(count, now.getYear(), now.getMonthValue(), now.getDayOfMonth());
+        try {
+            String k = key(ip);
+            Long newVal = redis.opsForValue().increment(k, count);
+            // Set TTL only on the first increment (key didn't exist before)
+            if (newVal != null && newVal <= count) {
+                redis.expire(k, KEY_TTL);
             }
-            return new IpUsage(existing.count() + count, now.getYear(), now.getMonthValue(), now.getDayOfMonth());
-        });
-        persist();
+        } catch (Exception e) {
+            log.warn("Redis unavailable (increment) — skipping rate-limit write: {}", e.getMessage());
+        }
     }
 
     public int remaining(String ip) {
-        IpUsage u = usage.get(ip);
-        var now = ZonedDateTime.now(ZoneOffset.UTC);
-        if (u == null || u.year() != now.getYear() || u.month() != now.getMonthValue() || u.day() != now.getDayOfMonth()) return FREE_LIMIT;
-        return Math.max(0, FREE_LIMIT - u.count());
-    }
-
-    @Scheduled(cron = "0 0 0 * * *") // midnight every day
-    public void cleanup() {
-        usage.clear();
-        persist();
-        log.info("IP rate limit counters cleared");
-    }
-
-    private synchronized void persist() {
         try {
-            Path tmpFile = storageFile.resolveSibling(storageFile.getFileName() + ".tmp");
-            objectMapper.writeValue(tmpFile.toFile(), new HashMap<>(usage));
-            Files.move(tmpFile, storageFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException e) {
-            log.warn("Could not persist IP rate-limit state: {}", e.getMessage());
+            String val = redis.opsForValue().get(key(ip));
+            if (val == null) return FREE_LIMIT;
+            return Math.max(0, FREE_LIMIT - Integer.parseInt(val));
+        } catch (Exception e) {
+            log.warn("Redis unavailable (remaining) — returning full quota: {}", e.getMessage());
+            return FREE_LIMIT;
         }
     }
 }

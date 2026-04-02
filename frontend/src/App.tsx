@@ -6,6 +6,7 @@ import JSZip from 'jszip'
 import { DropZone } from './components/DropZone'
 import { FilePreview } from './components/FilePreview'
 import { LandingContent } from './components/LandingContent'
+import { AdminPage } from './pages/AdminPage'
 import { ApiPage } from './pages/ApiPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { PricingPage } from './pages/PricingPage'
@@ -249,6 +250,7 @@ export default function App() {
   const isPricingPage = page === 'pricing'
   const isApiPage = page === 'api'
   const isAccountPage = page === 'account'
+  const isAdminPage = page === 'admin'
   const isVerifyPage = page === 'verify'
   const isForgotPasswordPage = page === 'forgot-password'
   const isResetPasswordPage = page === 'reset-password'
@@ -411,6 +413,18 @@ export default function App() {
                         </svg>
                         {t('auth.forgotPasswordTitle')}
                       </button>
+                      {/* Admin panel link — only for admins */}
+                      {user.admin && (
+                        <button
+                          onClick={() => { setUserMenuOpen(false); navigate(`/${lang}/admin`) }}
+                          className="flex w-full items-center gap-2 px-3 py-2 text-xs text-purple-700 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20 transition-colors"
+                        >
+                          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                          </svg>
+                          Admin-Panel
+                        </button>
+                      )}
                       {/* Cancel subscription */}
                       {user.plan !== 'FREE' && (
                         <button
@@ -574,6 +588,9 @@ export default function App() {
           checkoutLoading={checkoutLoading}
         />
       )}
+
+      {/* Admin page */}
+      {isAdminPage && !authLoading && <AdminPage user={user} />}
 
       {/* API page */}
       {isApiPage && <ApiPage />}

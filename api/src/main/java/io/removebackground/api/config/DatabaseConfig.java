@@ -11,6 +11,9 @@ import javax.sql.DataSource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 
 /**
  * Configures a SQLite DataSource.
@@ -25,14 +28,49 @@ public class DatabaseConfig {
 
     @Bean
     @Primary
-    public DataSource dataSource() throws IOException {
+    public DataSource dataSource() throws IOException, SQLException {
         Path dir = Path.of(storagePath);
         Files.createDirectories(dir);
         String url = "jdbc:sqlite:" + dir.toAbsolutePath() + "/apikeys.db";
         log.info("SQLite database: {}", url);
-        return DataSourceBuilder.create()
+        DataSource ds = DataSourceBuilder.create()
                 .url(url)
                 .driverClassName("org.sqlite.JDBC")
                 .build();
+        migrate(ds);
+        return ds;
+    }
+
+    /**
+     * Lightweight JDBC migrations that run before Hibernate initialises JPA.
+     * Each migration is idempotent: it checks first and only alters if needed.
+     */
+    private void migrate(DataSource ds) throws SQLException {
+        try (Connection conn = ds.getConnection(); Statement stmt = conn.createStatement()) {
+            addColumnIfMissing(stmt, "users", "admin",
+                    "ALTER TABLE users ADD COLUMN admin INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(stmt, "users", "last_login_at",
+                    "ALTER TABLE users ADD COLUMN last_login_at INTEGER");
+            addColumnIfMissing(stmt, "users", "locked",
+                    "ALTER TABLE users ADD COLUMN locked INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing(stmt, "users", "lock_reason",
+                    "ALTER TABLE users ADD COLUMN lock_reason TEXT");
+            addColumnIfMissing(stmt, "users", "deleted_at",
+                    "ALTER TABLE users ADD COLUMN deleted_at INTEGER");
+        } catch (SQLException e) {
+            // Table doesn't exist yet — Hibernate will create it with the correct schema.
+            log.debug("Migration skipped (table not yet created): {}", e.getMessage());
+        }
+    }
+
+    private void addColumnIfMissing(Statement stmt, String table, String column, String alterSql)
+            throws SQLException {
+        try {
+            stmt.execute("SELECT " + column + " FROM " + table + " LIMIT 0");
+            // Column exists — nothing to do.
+        } catch (SQLException e) {
+            stmt.execute(alterSql);
+            log.info("Schema migration applied: added column '{}' to '{}'", column, table);
+        }
     }
 }

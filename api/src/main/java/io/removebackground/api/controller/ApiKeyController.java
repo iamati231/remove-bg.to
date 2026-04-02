@@ -7,14 +7,18 @@ import io.removebackground.api.service.ApiKeyService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/keys")
-@CrossOrigin(origins = "*")
 @RequiredArgsConstructor
 public class ApiKeyController {
 
@@ -31,14 +35,13 @@ public class ApiKeyController {
         return ResponseEntity.ok(toResponse(key));
     }
 
-    /** Register or retrieve a free API key by email. */
+    /** Register or retrieve a free API key — requires an authenticated session. */
     @PostMapping
-    public ResponseEntity<?> register(@RequestBody Map<String, String> body) {
-        String email = body.get("email");
-        if (email == null || !email.contains("@")) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Gültige E-Mail-Adresse erforderlich."));
+    public ResponseEntity<?> register(Authentication auth) {
+        if (auth == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Authentication required."));
         }
-        ApiKey key = apiKeyService.getOrCreate(email);
+        ApiKey key = apiKeyService.getOrCreate(auth.getName());
         return ResponseEntity.ok(toResponse(key));
     }
 
@@ -59,7 +62,7 @@ public class ApiKeyController {
         int remaining = user != null ? user.monthlyImagesRemaining() : k.getRemainingRequests();
         var m = new java.util.LinkedHashMap<String, Object>();
         m.put("key",        k.getKey());
-        m.put("email",      k.getEmail());
+        // email is intentionally omitted — callers already know their own email
         m.put("plan",       k.getPlan().name());
         m.put("usage",      usage);
         m.put("limit",      limit);

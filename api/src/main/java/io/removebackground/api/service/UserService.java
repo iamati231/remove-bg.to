@@ -33,11 +33,14 @@ public class UserService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         return userRepository.findByEmailIgnoreCase(email)
-                .map(u -> org.springframework.security.core.userdetails.User
-                        .withUsername(u.getEmail())
-                        .password(u.getPasswordHash())
-                        .roles("USER")
-                        .build())
+                .map(u -> {
+                    String[] roles = u.isAdmin() ? new String[]{"USER", "ADMIN"} : new String[]{"USER"};
+                    return org.springframework.security.core.userdetails.User
+                            .withUsername(u.getEmail())
+                            .password(u.getPasswordHash())
+                            .roles(roles)
+                            .build();
+                })
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));
     }
 
@@ -47,6 +50,7 @@ public class UserService implements UserDetailsService {
         if (userRepository.findByEmailIgnoreCase(lower).isPresent()) {
             throw new IllegalArgumentException("EMAIL_ALREADY_REGISTERED");
         }
+        validatePasswordStrength(rawPassword);
         User user = new User(lower, passwordEncoder.encode(rawPassword));
 
         // Email verification
@@ -64,12 +68,21 @@ public class UserService implements UserDetailsService {
         return jwtUtil.generate(lower);
     }
 
+    @Transactional
     public String login(String email, String password) {
         User user = userRepository.findByEmailIgnoreCase(email.toLowerCase().trim())
                 .orElseThrow(() -> new IllegalArgumentException("INVALID_CREDENTIALS"));
+        if (user.getDeletedAt() != null) {
+            throw new IllegalArgumentException("INVALID_CREDENTIALS");
+        }
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
             throw new IllegalArgumentException("INVALID_CREDENTIALS");
         }
+        if (user.isLocked()) {
+            throw new IllegalArgumentException("ACCOUNT_LOCKED");
+        }
+        user.setLastLoginAt(Instant.now());
+        userRepository.save(user);
         return jwtUtil.generate(user.getEmail());
     }
 
@@ -112,9 +125,7 @@ public class UserService implements UserDetailsService {
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
             throw new IllegalArgumentException("WRONG_PASSWORD");
         }
-        if (newPassword.length() < 8) {
-            throw new IllegalArgumentException("PASSWORD_TOO_SHORT");
-        }
+        validatePasswordStrength(newPassword);
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(user);
         log.info("Password changed for {}", email);
@@ -202,6 +213,7 @@ public class UserService implements UserDetailsService {
 
     @Transactional
     public boolean resetPassword(String token, String newPassword) {
+        validatePasswordStrength(newPassword);
         return userRepository.findByResetPasswordToken(token)
                 .filter(u -> u.getResetPasswordTokenExpiry() != null
                              && u.getResetPasswordTokenExpiry().isAfter(Instant.now()))
@@ -214,6 +226,25 @@ public class UserService implements UserDetailsService {
                     return true;
                 })
                 .orElse(false);
+    }
+
+    /**
+     * Validates password strength. Requirements:
+     * - At least 8 characters
+     * - At least one letter (a-z or A-Z)
+     * - At least one digit or special character
+     *
+     * @throws IllegalArgumentException with key {@code PASSWORD_TOO_WEAK} if requirements not met
+     */
+    public static void validatePasswordStrength(String password) {
+        if (password == null || password.length() < 8) {
+            throw new IllegalArgumentException("PASSWORD_TOO_SHORT");
+        }
+        boolean hasLetter  = password.chars().anyMatch(Character::isLetter);
+        boolean hasNonLetter = password.chars().anyMatch(c -> !Character.isLetter(c));
+        if (!hasLetter || !hasNonLetter) {
+            throw new IllegalArgumentException("PASSWORD_TOO_WEAK");
+        }
     }
 
     private static String generateSecureToken() {

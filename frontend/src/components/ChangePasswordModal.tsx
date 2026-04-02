@@ -85,6 +85,7 @@ export function ChangePasswordModal({ onClose }: Props) {
       if (!res.ok) {
         const code = data?.error ?? 'ERROR'
         if (code === 'WRONG_PASSWORD') setError(t('auth.changePasswordWrong'))
+        else if (code === 'PASSWORD_TOO_WEAK' || code === 'PASSWORD_TOO_SHORT') setError(t('auth.changePasswordTooWeak'))
         else setError(t('auth.changePasswordError'))
       } else {
         setSuccess(true)

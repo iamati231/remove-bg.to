@@ -82,7 +82,8 @@
       "Bash(curl -s http://localhost:8080/actuator/health)",
       "Bash(curl -s -X POST http://localhost:8080/api/v1/auth/login -H \"Content-Type: application/json\" -d '{\"\"email\"\":\"\"sezginatakanisik@gmail.com\"\",\"\"password\"\":\"\"123456789\"\"}')",
       "Bash(find 'C:\\\\Users\\\\a.isik\\\\OneDrive - ATAMYA GmbH\\\\projekte\\\\remove-bg.to\\\\api\\\\src\\\\main\\\\java' -name *.java)",
-      "Bash(find 'C:\\\\Users\\\\a.isik\\\\OneDrive - ATAMYA GmbH\\\\projekte\\\\remove-bg.to' -name *Controller.java -type f)"
+      "Bash(find 'C:\\\\Users\\\\a.isik\\\\OneDrive - ATAMYA GmbH\\\\projekte\\\\remove-bg.to' -name *Controller.java -type f)",
+      "Bash(find '/c/Users/a.isik/OneDrive - ATAMYA GmbH/projekte/remove-bg.to' -type f -name *.java)"
     ]
   }
 }

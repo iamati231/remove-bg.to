@@ -6,6 +6,17 @@ services:
     depends_on:
       - api
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   api:
     build: ./api
     ports:
@@ -13,8 +24,13 @@ services:
     depends_on:
       worker:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     env_file:
       - .env
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
     volumes:
       - storage:/tmp/rembg-storage
     healthcheck:

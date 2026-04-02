@@ -42,6 +42,7 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> {
                 auth
+                    .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                     .requestMatchers("/api/v1/auth/**").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/jobs").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/jobs/*").permitAll()
@@ -50,7 +51,10 @@ public class SecurityConfig {
                     .requestMatchers("/api/v1/stripe/**").permitAll()
                     .requestMatchers("/api/v1/user/checkout").permitAll()
                     .requestMatchers("/api/v2/**").permitAll()
-                    .requestMatchers("/actuator/health").permitAll();
+                    .requestMatchers("/actuator/health").permitAll()
+                    // Prometheus scrape endpoint — restrict to localhost/internal network in prod
+                    // via reverse proxy (Caddy/Nginx), not exposed publicly
+                    .requestMatchers("/actuator/prometheus").hasRole("ADMIN");
 
                 if (swaggerEnabled) {
                     auth.requestMatchers(
@@ -75,7 +79,7 @@ public class SecurityConfig {
                 .collect(Collectors.toList());
 
         config.setAllowedOrigins(origins);
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With"));
         config.setAllowCredentials(true);
         var source = new UrlBasedCorsConfigurationSource();

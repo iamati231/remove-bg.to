@@ -1,103 +1,66 @@
 package io.removebackground.api.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.annotation.PostConstruct;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.time.Duration;
 
+/**
+ * Tracks failed login attempts per IP address, backed by Redis.
+ *
+ * <p>An IP is blocked after {@value #MAX_ATTEMPTS} failures within a
+ * {@value #WINDOW_MINUTES}-minute window. The window resets automatically
+ * via Redis TTL — no scheduled cleanup job is needed.
+ *
+ * <p><b>Fail-open:</b> if Redis is unavailable, blocking is skipped so that
+ * legitimate users are never locked out due to infrastructure issues.
+ */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class LoginAttemptService {
 
-    private record AttemptRecord(int count, Instant windowStart) {}
-
-    private static final int MAX_ATTEMPTS = 10;
+    private static final int MAX_ATTEMPTS   = 10;
     private static final int WINDOW_MINUTES = 15;
+    private static final Duration WINDOW    = Duration.ofMinutes(WINDOW_MINUTES);
 
-    private final ConcurrentHashMap<String, AttemptRecord> attempts = new ConcurrentHashMap<>();
-    private final ObjectMapper objectMapper;
-    private final Path storageFile;
+    private final StringRedisTemplate redis;
 
-    public LoginAttemptService(
-            ObjectMapper objectMapper,
-            @Value("${app.storage.path:/tmp/rembg-storage}") String storagePath
-    ) {
-        this.objectMapper = objectMapper;
-        this.storageFile = Path.of(storagePath, "login-attempts.json");
-    }
-
-    @PostConstruct
-    void load() {
-        try {
-            Files.createDirectories(storageFile.getParent());
-            if (!Files.exists(storageFile)) {
-                return;
-            }
-            Map<String, AttemptRecord> loaded = objectMapper.readValue(storageFile.toFile(), new TypeReference<>() {});
-            attempts.clear();
-            attempts.putAll(loaded);
-            log.info("Loaded {} login-attempt records", attempts.size());
-        } catch (Exception e) {
-            log.warn("Could not load login-attempt state: {}", e.getMessage());
-        }
+    private String key(String ip) {
+        return "login:attempts:" + ip;
     }
 
     public boolean isBlocked(String ip) {
-        AttemptRecord record = attempts.get(ip);
-        if (record == null) return false;
-        Instant windowEnd = record.windowStart().plus(WINDOW_MINUTES, ChronoUnit.MINUTES);
-        if (Instant.now().isAfter(windowEnd)) {
-            attempts.remove(ip);
-            persist();
+        try {
+            String val = redis.opsForValue().get(key(ip));
+            if (val == null) return false;
+            return Integer.parseInt(val) >= MAX_ATTEMPTS;
+        } catch (Exception e) {
+            log.warn("Redis unavailable (isBlocked) — failing open: {}", e.getMessage());
             return false;
         }
-        return record.count() >= MAX_ATTEMPTS;
     }
 
     public void recordFailure(String ip) {
-        Instant now = Instant.now();
-        attempts.merge(ip, new AttemptRecord(1, now), (existing, newVal) -> {
-            Instant windowEnd = existing.windowStart().plus(WINDOW_MINUTES, ChronoUnit.MINUTES);
-            if (now.isAfter(windowEnd)) {
-                return new AttemptRecord(1, now);
+        try {
+            String k = key(ip);
+            Long count = redis.opsForValue().increment(k);
+            if (count != null && count == 1L) {
+                // First failure in this window — start the 15-minute clock
+                redis.expire(k, WINDOW);
             }
-            return new AttemptRecord(existing.count() + 1, existing.windowStart());
-        });
-        persist();
+        } catch (Exception e) {
+            log.warn("Redis unavailable (recordFailure) — skipping attempt recording: {}", e.getMessage());
+        }
     }
 
     public void clearAttempts(String ip) {
-        attempts.remove(ip);
-        persist();
-    }
-
-    @Scheduled(fixedDelay = 900000) // cleanup every 15 minutes
-    public void cleanup() {
-        Instant cutoff = Instant.now().minus(WINDOW_MINUTES, ChronoUnit.MINUTES);
-        attempts.entrySet().removeIf(e -> e.getValue().windowStart().isBefore(cutoff));
-        persist();
-    }
-
-    private synchronized void persist() {
         try {
-            Path tmpFile = storageFile.resolveSibling(storageFile.getFileName() + ".tmp");
-            objectMapper.writeValue(tmpFile.toFile(), new HashMap<>(attempts));
-            Files.move(tmpFile, storageFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException e) {
-            log.warn("Could not persist login-attempt state: {}", e.getMessage());
+            redis.delete(key(ip));
+        } catch (Exception e) {
+            log.warn("Redis unavailable (clearAttempts) — skipping: {}", e.getMessage());
         }
     }
 }

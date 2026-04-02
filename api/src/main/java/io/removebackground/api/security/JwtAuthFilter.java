@@ -1,7 +1,9 @@
 package io.removebackground.api.security;
 
+import io.removebackground.api.model.User;
+import io.removebackground.api.repository.UserRepository;
+import io.removebackground.api.service.JwtBlacklistService;
 import io.removebackground.api.service.UserService;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
@@ -24,6 +26,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
     private final UserService userService;
+    private final UserRepository userRepository;
+    private final JwtBlacklistService jwtBlacklistService;
     private static final String COOKIE_NAME = "auth_token";
 
     @Override
@@ -45,6 +49,25 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         if (jwtUtil.isValid(token) && SecurityContextHolder.getContext().getAuthentication() == null) {
             String email = jwtUtil.extractEmail(token);
+
+            // Reject blacklisted (explicitly invalidated) tokens
+            String jti = jwtUtil.extractJti(token);
+            if (jti != null && jwtBlacklistService.isBlacklisted(jti)) {
+                chain.doFilter(request, response);
+                return;
+            }
+
+            // Reject deleted or locked accounts before granting authentication
+            User dbUser = userRepository.findByEmailIgnoreCase(email).orElse(null);
+            if (dbUser == null || dbUser.getDeletedAt() != null) {
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "ACCOUNT_DELETED");
+                return;
+            }
+            if (dbUser.isLocked()) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, "ACCOUNT_LOCKED");
+                return;
+            }
+
             UserDetails userDetails = userService.loadUserByUsername(email);
             var auth = new UsernamePasswordAuthenticationToken(
                     userDetails, null, userDetails.getAuthorities());

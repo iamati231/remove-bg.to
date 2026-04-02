@@ -1,5 +1,7 @@
 package io.removebackground.api.service;
 
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,10 +28,25 @@ public class WorkerClient {
     @Value("${app.worker.secret:}")
     private String workerSecret;
 
+    @PostConstruct
+    public void checkWorkerSecret() {
+        if (workerSecret == null || workerSecret.isBlank()) {
+            log.warn("app.worker.secret is not configured — the worker endpoint is unprotected. " +
+                     "Set WORKER_SECRET in production to prevent unauthorized direct access.");
+        }
+    }
+
     /**
      * Sends an image file to the rembg worker and returns the processed bytes.
+     *
+     * <p>Wrapped with a Resilience4j circuit breaker named {@code worker}.
+     * Configuration (thresholds, wait duration, etc.) is set in {@code application.yml}.
+     * When the circuit is open, callers receive a {@link RuntimeException} immediately
+     * instead of waiting for connection timeouts to pile up.
+     *
      * @param outputFormat desired output format: "png" (default), "jpeg", or "webp"
      */
+    @CircuitBreaker(name = "worker")
     public byte[] processImage(Path inputPath, String filename, String quality, String outputFormat) throws Exception {
         byte[] imageBytes = Files.readAllBytes(inputPath);
 

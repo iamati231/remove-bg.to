@@ -13,6 +13,7 @@ export interface AuthUser {
   monthlyJobLimit?: number
   monthlyApiJobCount?: number
   monthlyUiJobCount?: number
+  admin?: boolean
 }
 
 export function useAuth() {

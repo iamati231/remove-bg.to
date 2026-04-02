@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.context.request.async.DeferredResult;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -22,7 +23,6 @@ import java.util.Map;
 @Slf4j
 @RestController
 @RequestMapping("/api/v1")
-@CrossOrigin(origins = "*")
 @RequiredArgsConstructor
 public class JobController {
 
@@ -30,6 +30,10 @@ public class JobController {
     private final UserService userService;
     private final IpRateLimitService ipRateLimitService;
     private final ClientIpService clientIpService;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("jobExecutor")
+    private java.util.concurrent.Executor jobExecutor;
 
     // POST /api/v1/jobs
     @PostMapping("/jobs")
@@ -75,13 +79,17 @@ public class JobController {
         }
 
         try {
+            // Map plan → worker quality: FREE → "free", STARTER/PRO → "pro"
+            // The worker only distinguishes free (compressed 1500px) vs pro (full 6000px).
+            // STARTER is a paid plan and should receive full-quality output.
             String quality = "free";
             if (auth != null) {
                 quality = userService.findByEmail(auth.getName())
-                        .map(u -> u.getPlan().name().toLowerCase())
+                        .map(u -> u.getPlan() == io.removebackground.api.model.User.Plan.FREE ? "free" : "pro")
                         .orElse("free");
             }
-            Job job = jobService.createJob(files, quality);
+            String ownerEmail = auth != null ? auth.getName() : null;
+            Job job = jobService.createJob(files, quality, ownerEmail);
 
             // Track usage after successful job creation
             if (auth == null) {
@@ -132,66 +140,92 @@ public class JobController {
 
     // GET /api/v1/jobs/{jobId}/archive
     @GetMapping("/jobs/{jobId}/archive")
-    public ResponseEntity<byte[]> downloadArchive(@PathVariable String jobId) throws IOException {
-        var zip = jobService.buildZip(jobId);
-        if (zip.isEmpty()) return ResponseEntity.notFound().build();
+    public ResponseEntity<org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody>
+            downloadArchive(@PathVariable String jobId) {
+
+        if (jobService.getZipFiles(jobId).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody body =
+                out -> jobService.streamZip(jobId, out);
 
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/zip"))
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"ergebnisse.zip\"")
-                .body(zip.get());
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"ergebnisse.zip\"")
+                .body(body);
     }
 
     // POST /api/v1/jobs/{jobId}/files/{fileId}/hd
     @PostMapping("/jobs/{jobId}/files/{fileId}/hd")
-    public ResponseEntity<byte[]> downloadFileHd(
+    public DeferredResult<ResponseEntity<byte[]>> downloadFileHd(
             @PathVariable String jobId,
             @PathVariable String fileId,
             Authentication auth) {
 
+        // 130 s timeout — slightly above worker's 120 s read timeout
+        DeferredResult<ResponseEntity<byte[]>> deferred = new DeferredResult<>(130_000L,
+                ResponseEntity.status(504).<byte[]>build());
+
         if (auth == null) {
-            return ResponseEntity.status(401).build();
+            deferred.setResult(ResponseEntity.status(401).build());
+            return deferred;
         }
         var userOpt = userService.findByEmail(auth.getName());
-        if (userOpt.isEmpty()) return ResponseEntity.status(401).build();
+        if (userOpt.isEmpty()) {
+            deferred.setResult(ResponseEntity.status(401).build());
+            return deferred;
+        }
         var user = userOpt.get();
 
         // Only FREE plan users need HD credit; paid users use the regular endpoint
         if (user.getPlan() != io.removebackground.api.model.User.Plan.FREE) {
-            return ResponseEntity.status(403)
-                    .body(null); // paid users should just use the normal download
+            deferred.setResult(ResponseEntity.status(403).build());
+            return deferred;
         }
 
-        if (!userService.consumeHdCredit(auth.getName())) {
-            return ResponseEntity.status(429).build(); // no credit left this month
+        if (!userService.isHdCreditAvailable(auth.getName())) {
+            deferred.setResult(ResponseEntity.status(429).build());
+            return deferred;
         }
 
-        try {
-            return jobService.getHdOutput(jobId, fileId)
-                    .map(bytes -> ResponseEntity.ok()
-                            .contentType(org.springframework.http.MediaType.IMAGE_PNG)
-                            .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
-                                    "attachment; filename=\"result_hd.png\"")
-                            .body(bytes))
-                    .orElseGet(() -> {
-                        // Restore the credit since the file wasn't found
-                        // (credit was already consumed — log a warning)
-                        log.warn("HD re-process: input file not found for {}/{}", jobId, fileId);
-                        return ResponseEntity.notFound().build();
-                    });
-        } catch (Exception e) {
-            log.error("HD download error for {}/{}", jobId, fileId, e);
-            return ResponseEntity.status(500).build();
-        }
+        // Offload the heavy worker call to the priority executor (PRO = 0 = highest priority).
+        // Tomcat thread is freed immediately after this submit.
+        jobExecutor.execute(new io.removebackground.api.config.PriorityRunnable(0, () -> {
+            try {
+                var result = jobService.getHdOutput(jobId, fileId);
+                if (result.isEmpty()) {
+                    log.warn("HD re-process: input file not found for {}/{}", jobId, fileId);
+                    deferred.setResult(ResponseEntity.notFound().build());
+                    return;
+                }
+                // Consume credit only after confirmed output is available
+                if (!userService.consumeHdCredit(auth.getName())) {
+                    deferred.setResult(ResponseEntity.status(429).build());
+                    return;
+                }
+                deferred.setResult(ResponseEntity.ok()
+                        .contentType(MediaType.IMAGE_PNG)
+                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"result_hd.png\"")
+                        .body(result.get()));
+            } catch (Exception e) {
+                log.error("HD download error for {}/{}", jobId, fileId, e);
+                deferred.setResult(ResponseEntity.status(500).build());
+            }
+        }));
+
+        return deferred;
     }
 
     // DELETE /api/v1/jobs/{jobId}
     @DeleteMapping("/jobs/{jobId}")
-    public ResponseEntity<Void> deleteJob(@PathVariable String jobId) {
-        return jobService.deleteJob(jobId)
-                ? ResponseEntity.noContent().build()
-                : ResponseEntity.notFound().build();
+    public ResponseEntity<Void> deleteJob(@PathVariable String jobId, Authentication auth) {
+        String requestingEmail = auth != null ? auth.getName() : null;
+        return switch (jobService.deleteJob(jobId, requestingEmail)) {
+            case DELETED   -> ResponseEntity.noContent().build();
+            case NOT_FOUND -> ResponseEntity.notFound().build();
+            case FORBIDDEN -> ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        };
     }
 
     // -------------------------------------------------------------------------
