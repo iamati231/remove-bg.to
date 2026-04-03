@@ -1,3 +1,4 @@
+import gc
 import io
 import os
 import logging
@@ -99,6 +100,10 @@ async def process_image(
         session = get_session()
         # BiRefNet has built-in high-quality edge detection — alpha matting not needed
         output_bytes = rembg.remove(input_bytes, session=session)
+        # Explicitly free intermediate tensors to avoid memory accumulation
+        # between consecutive requests (prevents OOM on the second image)
+        input_bytes = None
+        gc.collect()
 
         # Convert to requested output format
         out_img = Image.open(io.BytesIO(output_bytes))
