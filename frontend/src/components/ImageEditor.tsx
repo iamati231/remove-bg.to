@@ -5,10 +5,11 @@ type BrushMode = 'erase' | 'restore' | 'pan'
 
 interface Props {
   resultUrl: string
+  originalSrc: string
   onExport: (dataUrl: string) => void
 }
 
-export function ImageEditor({ resultUrl, onExport }: Props) {
+export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
   const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -32,13 +33,16 @@ export function ImageEditor({ resultUrl, onExport }: Props) {
   useEffect(() => { brushModeRef.current = brushMode }, [brushMode])
   useEffect(() => { brushSizeRef.current = brushSize }, [brushSize])
 
+  // Worker result snapshot (initial state of processed image)
   const originalDataRef = useRef<ImageData | null>(null)
+  // Original upload pixels — restore brush paints FROM this
+  const sourceDataRef = useRef<ImageData | null>(null)
   const undoStack = useRef<ImageData[]>([])
   const redoStack = useRef<ImageData[]>([])
   const isPainting = useRef(false)
   const panStart = useRef<{ mx: number; my: number; px: number; py: number } | null>(null)
 
-  // Load result image into canvas (via fetch → blob to avoid CORS canvas taint)
+  // Load worker result into canvas
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -47,6 +51,7 @@ export function ImageEditor({ resultUrl, onExport }: Props) {
 
     setLoaded(false)
     setLoadError(null)
+    sourceDataRef.current = null
 
     const img = new Image()
     img.onerror = () => setLoadError(t('editor.errorLoad'))
@@ -79,6 +84,26 @@ export function ImageEditor({ resultUrl, onExport }: Props) {
     img.src = resultUrl
   }, [resultUrl])
 
+  // Load original upload into sourceDataRef — scaled to match result canvas size
+  // The restore brush paints pixels from this (original colors, bag still intact)
+  useEffect(() => {
+    if (!loaded) return
+    const canvas = canvasRef.current
+    if (!canvas || canvas.width === 0) return
+
+    const img = new Image()
+    img.onload = () => {
+      const offscreen = document.createElement('canvas')
+      offscreen.width = canvas.width
+      offscreen.height = canvas.height
+      const ctx = offscreen.getContext('2d')
+      if (!ctx) return
+      ctx.drawImage(img, 0, 0, offscreen.width, offscreen.height)
+      sourceDataRef.current = ctx.getImageData(0, 0, offscreen.width, offscreen.height)
+    }
+    img.src = originalSrc
+  }, [originalSrc, loaded])
+
   const toCanvasCoords = useCallback((clientX: number, clientY: number) => {
     const container = containerRef.current
     if (!container) return null
@@ -102,7 +127,7 @@ export function ImageEditor({ resultUrl, onExport }: Props) {
 
   const paintAt = useCallback((x: number, y: number) => {
     const canvas = canvasRef.current
-    if (!canvas || !originalDataRef.current) return
+    if (!canvas) return
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     if (!ctx) return
     const r = brushSizeRef.current
@@ -110,9 +135,11 @@ export function ImageEditor({ resultUrl, onExport }: Props) {
     const oy = Math.floor(y) - r
     const size = r * 2 + 1
     const patch = ctx.getImageData(ox, oy, size, size)
-    const orig = originalDataRef.current
     const cw = canvas.width
     const mode = brushModeRef.current
+
+    // Restore uses original upload pixels; fall back to worker result if not yet loaded
+    const restoreSource = sourceDataRef.current ?? originalDataRef.current
 
     for (let py = 0; py < size; py++) {
       for (let px2 = 0; px2 < size; px2++) {
@@ -124,11 +151,12 @@ export function ImageEditor({ resultUrl, onExport }: Props) {
         const oi = (gy * cw + gx) * 4
         if (mode === 'erase') {
           patch.data[i + 3] = 0
-        } else {
-          patch.data[i + 0] = orig.data[oi + 0]
-          patch.data[i + 1] = orig.data[oi + 1]
-          patch.data[i + 2] = orig.data[oi + 2]
-          patch.data[i + 3] = orig.data[oi + 3]
+        } else if (restoreSource) {
+          // Copy original upload pixel (full RGBA — brings back removed objects)
+          patch.data[i + 0] = restoreSource.data[oi + 0]
+          patch.data[i + 1] = restoreSource.data[oi + 1]
+          patch.data[i + 2] = restoreSource.data[oi + 2]
+          patch.data[i + 3] = restoreSource.data[oi + 3]
         }
       }
     }

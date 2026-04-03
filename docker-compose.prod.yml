@@ -11,13 +11,27 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      - frontend
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:2019/config/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   frontend:
     build: ./frontend
     restart: unless-stopped
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   redis:
     image: redis:7-alpine
@@ -52,7 +66,7 @@ services:
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
       - STRIPE_STARTER_PRICE_ID=${STRIPE_STARTER_PRICE_ID:-}
       - STRIPE_PRO_PRICE_ID=${STRIPE_PRO_PRICE_ID:-}
-      - APP_JPA_DDL_AUTO=validate
+      - APP_JPA_DDL_AUTO=update
       - APP_SWAGGER_ENABLED=false
       - JWT_COOKIE_SECURE=true
       - JWT_COOKIE_SAME_SITE=Strict
@@ -79,12 +93,14 @@ services:
       replicas: ${WORKER_REPLICAS:-1}
       resources:
         limits:
-          # BiRefNet is memory-hungry — cap at 4 GB per replica.
-          # Adjust based on available host RAM.
-          memory: 4g
+          # birefnet-general with MAX_DIM_PRO=2500 uses ~3-4 GB on CPU.
+          # Raise to 4g for GPU servers with larger MAX_DIM_PRO.
+          memory: 5500m
     environment:
-      - MODEL_NAME=${WORKER_MODEL:-birefnet-general}
+      - MODEL_NAME=${WORKER_MODEL:-isnet-general-use}
       - WORKER_SECRET=${WORKER_SECRET}
+      - MAX_DIM_PRO=${MAX_DIM_PRO:-2500}
+      - MAX_DIM_FREE=${MAX_DIM_FREE:-1500}
     volumes:
       - model_cache:/root/.u2net
     healthcheck:

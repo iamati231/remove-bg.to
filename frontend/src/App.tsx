@@ -642,7 +642,7 @@ export default function App() {
               {t('hero.title')}
             </h1>
             <p className="mt-3 text-base text-gray-500 dark:text-gray-400 sm:text-lg">
-              {t('hero.subtitle', { max: 5 })}
+              {t('hero.subtitle', { count: maxFilesPerJob })}
             </p>
           </div>
 

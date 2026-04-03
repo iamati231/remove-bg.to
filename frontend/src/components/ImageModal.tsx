@@ -140,6 +140,7 @@ export function ImageModal({
         {tab === 'edit' && (
           <ImageEditor
             resultUrl={processedSrc}
+            originalSrc={originalSrc}
             onExport={handleExport}
           />
         )}

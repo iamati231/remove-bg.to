@@ -4,7 +4,14 @@ services:
     ports:
       - "3000:3000"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   redis:
     image: redis:7-alpine
@@ -47,7 +54,7 @@ services:
     env_file:
       - .env
     environment:
-      - MODEL_NAME=${MODEL_NAME:-birefnet-general}
+      - MODEL_NAME=${MODEL_NAME:-isnet-general-use}
       - WORKER_SECRET=${WORKER_SECRET}
     volumes:
       - model_cache:/root/.u2net
