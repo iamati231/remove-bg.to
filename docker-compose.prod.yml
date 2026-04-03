@@ -97,7 +97,7 @@ services:
           # Raise to 4g for GPU servers with larger MAX_DIM_PRO.
           memory: 5500m
     environment:
-      - MODEL_NAME=${WORKER_MODEL:-birefnet-general-lite}
+      - MODEL_NAME=${WORKER_MODEL:-isnet-general-use}
       - WORKER_SECRET=${WORKER_SECRET}
       - MAX_DIM_PRO=${MAX_DIM_PRO:-1500}
       - MAX_DIM_FREE=${MAX_DIM_FREE:-1500}

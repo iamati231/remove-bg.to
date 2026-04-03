@@ -54,7 +54,7 @@ services:
     env_file:
       - .env
     environment:
-      - MODEL_NAME=${MODEL_NAME:-birefnet-general-lite}
+      - MODEL_NAME=${MODEL_NAME:-isnet-general-use}
       - WORKER_SECRET=${WORKER_SECRET}
     volumes:
       - model_cache:/root/.u2net
