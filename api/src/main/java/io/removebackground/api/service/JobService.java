@@ -80,7 +80,7 @@ public class JobService {
     }
 
     private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
-            "image/png", "image/jpeg", "image/webp"
+            "image/png", "image/jpeg", "image/webp", "image/heic", "image/heif"
     );
 
     @Value("${app.jobs.ttl-minutes:30}")
@@ -279,6 +279,7 @@ public class JobService {
 
     @Scheduled(fixedDelayString = "PT5M")
     public void cleanupExpiredJobs() {
+        // 1. Clean up in-memory jobs that have exceeded TTL
         List<String> expired = jobs.entrySet().stream()
                 .filter(e -> e.getValue().isExpired(ttlMinutes))
                 .map(Map.Entry::getKey)
@@ -289,6 +290,35 @@ public class JobService {
             deleteJobFiles(id);
             log.info("Cleaned up expired job {}", id);
         });
+
+        // 2. Scan the filesystem for orphaned directories (e.g. from before an API restart)
+        //    Any UUID-named directory older than TTL that is no longer in the in-memory map
+        //    will be deleted here.
+        Path storageDir = Path.of(storagePath);
+        if (!Files.exists(storageDir)) return;
+
+        try (var stream = Files.list(storageDir)) {
+            stream.filter(Files::isDirectory)
+                  .forEach(dir -> {
+                      String dirName = dir.getFileName().toString();
+                      // Only process UUID-shaped directory names
+                      if (!dirName.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) return;
+                      // Skip jobs still tracked in memory
+                      if (jobs.containsKey(dirName)) return;
+                      try {
+                          java.nio.file.attribute.FileTime lastModified = Files.getLastModifiedTime(dir);
+                          long ageMinutes = (System.currentTimeMillis() - lastModified.toMillis()) / 60_000;
+                          if (ageMinutes > ttlMinutes) {
+                              deleteJobFiles(dirName);
+                              log.info("Cleaned up orphaned job directory {} (age: {} min)", dirName, ageMinutes);
+                          }
+                      } catch (IOException e) {
+                          log.warn("Could not check age of orphaned directory {}: {}", dir, e.getMessage());
+                      }
+                  });
+        } catch (IOException e) {
+            log.warn("Could not scan storage directory for orphaned jobs: {}", e.getMessage());
+        }
     }
 
     // -------------------------------------------------------------------------
