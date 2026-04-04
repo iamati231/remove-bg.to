@@ -89,6 +89,61 @@ print_help() {
   echo ""
 }
 
+interactive_menu() {
+  print_header
+  echo -e "${BOLD}${GREEN} Start & Build${NC}"
+  echo -e "  ${CYAN}[1]${NC}  Lokal bauen + starten"
+  echo -e "  ${CYAN}[2]${NC}  Production bauen + starten"
+  echo -e "  ${CYAN}[3]${NC}  Lokal starten (ohne Neubau)"
+  echo -e "  ${CYAN}[4]${NC}  Production starten (ohne Neubau)"
+  echo ""
+  echo -e "${BOLD}${GREEN} Monitoring${NC}"
+  echo -e "  ${CYAN}[5]${NC}  Container-Status anzeigen"
+  echo -e "  ${CYAN}[6]${NC}  Logs aller Services"
+  echo -e "  ${CYAN}[7]${NC}  Logs eines Services"
+  echo -e "  ${CYAN}[8]${NC}  Shell in Container öffnen"
+  echo ""
+  echo -e "${BOLD}${GREEN} Stoppen & Bereinigen${NC}"
+  echo -e "  ${CYAN}[9]${NC}  Container stoppen"
+  echo -e "  ${CYAN}[10]${NC} Container neu starten"
+  echo -e "  ${CYAN}[11]${NC} Container + Images entfernen ${YELLOW}(Volumes bleiben)${NC}"
+  echo -e "  ${CYAN}[12]${NC} Alles entfernen inkl. Volumes ${RED}(⚠ Daten weg!)${NC}"
+  echo -e "  ${CYAN}[13]${NC} Volumes anzeigen"
+  echo -e "  ${CYAN}[14]${NC} Nicht verwendete Ressourcen entfernen (prune)"
+  echo ""
+  echo -e "  ${CYAN}[0]${NC}  Beenden"
+  echo ""
+  read -r -p "$(echo -e "${BOLD}Auswahl:${NC} ")" choice
+
+  case "$choice" in
+    1)  cmd_build ;;
+    2)  cmd_build_prod ;;
+    3)  cmd_up ;;
+    4)  cmd_up_prod ;;
+    5)  cmd_ps ;;
+    6)  cmd_logs "" ;;
+    7)
+        read -r -p "  Service (api / worker / frontend / redis / caddy): " svc
+        cmd_logs "$svc"
+        ;;
+    8)
+        read -r -p "  Service (api / worker / frontend / redis / caddy): " svc
+        cmd_shell "$svc"
+        ;;
+    9)  cmd_down ;;
+    10)
+        read -r -p "  Service (leer = alle): " svc
+        cmd_restart "$svc"
+        ;;
+    11) cmd_clean ;;
+    12) cmd_clean_all ;;
+    13) cmd_volumes ;;
+    14) cmd_prune ;;
+    0)  echo "Tschüss!"; exit 0 ;;
+    *)  error "Ungültige Auswahl: '$choice'" ;;
+  esac
+}
+
 # ── Befehle ───────────────────────────────────────────────────────────────────
 cmd_up() {
   info "Starte lokale Container..."
@@ -209,8 +264,14 @@ cmd_prune() {
 
 # ── Einstiegspunkt ────────────────────────────────────────────────────────────
 main() {
-  local cmd="${1:-help}"
+  local cmd="${1:-}"
   local arg="${2:-}"
+
+  # Kein Argument → interaktives Menü
+  if [[ -z "$cmd" ]]; then
+    interactive_menu
+    return
+  fi
 
   case "$cmd" in
     up)           cmd_up ;;
