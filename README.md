@@ -142,7 +142,7 @@ npm run dev   # http://localhost:5173, proxied /api → localhost:8080
 | `MODEL_NAME` | `isnet-general-use` | rembg-Modell |
 | `WORKER_SECRET` | – | Muss mit API übereinstimmen |
 | `MAX_DIM_FREE` | `1500` | Max. Bildgröße (Free) in Pixeln |
-| `MAX_DIM_PRO` | `1500` | Max. Bildgröße (Pro) in Pixeln |
+| `MAX_DIM_PRO` | `2500` | Max. Bildgröße (Pro) in Pixeln |
 
 ### Empfohlene Modelle
 

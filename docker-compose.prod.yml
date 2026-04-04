@@ -99,7 +99,7 @@ services:
     environment:
       - MODEL_NAME=${WORKER_MODEL:-isnet-general-use}
       - WORKER_SECRET=${WORKER_SECRET}
-      - MAX_DIM_PRO=${MAX_DIM_PRO:-1500}
+      - MAX_DIM_PRO=${MAX_DIM_PRO:-2500}
       - MAX_DIM_FREE=${MAX_DIM_FREE:-1500}
     volumes:
       - model_cache:/root/.u2net
