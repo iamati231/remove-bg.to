@@ -6,7 +6,7 @@ import secrets
 from fastapi import FastAPI, File, UploadFile, HTTPException, Header
 from fastapi.responses import Response
 from typing import Optional
-from PIL import Image
+from PIL import Image, ImageOps
 import rembg
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -87,8 +87,9 @@ async def process_image(
         max_dim = int(os.getenv("MAX_DIM_PRO", "6000")) if is_pro else int(os.getenv("MAX_DIM_FREE", "1500"))
         compress_level = 2 if is_pro else 9
 
-        # Resize if needed
+        # Resize if needed (apply EXIF orientation first — fixes 90° rotation on iPhone photos)
         img = Image.open(io.BytesIO(input_bytes))
+        img = ImageOps.exif_transpose(img)
         original_size = img.size
         if max(img.size) > max_dim:
             img.thumbnail((max_dim, max_dim), Image.LANCZOS)

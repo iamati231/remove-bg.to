@@ -73,6 +73,7 @@ export default function App() {
   const [hdCreditUsed, setHdCreditUsed] = useState(false)
   const [cancelLoading, setCancelLoading] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false)
 
   const maxFilesPerJob = user?.maxFilesPerJob ?? 1
@@ -283,7 +284,7 @@ export default function App() {
           </button>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* Navigation */}
+            {/* Navigation — desktop */}
             <nav className="hidden items-center gap-1 sm:flex">
               <button
                 onClick={() => navigate(`/${lang}`)}
@@ -310,6 +311,23 @@ export default function App() {
                 {t('nav.api')}
               </button>
             </nav>
+
+            {/* Hamburger — mobile only */}
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors sm:hidden"
+              aria-label="Menü"
+            >
+              {mobileMenuOpen ? (
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              ) : (
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              )}
+            </button>
 
             {/* Auth section */}
             {!authLoading && (
@@ -528,6 +546,38 @@ export default function App() {
           </div>
         </div>
       </header>
+
+      {/* Mobile nav dropdown */}
+      {mobileMenuOpen && (
+        <div className="sticky top-[73px] z-[59] border-b border-gray-100 bg-white/95 backdrop-blur-sm dark:bg-gray-900/95 dark:border-gray-700 sm:hidden">
+          <nav className="mx-auto flex max-w-6xl flex-col px-4 py-2">
+            <button
+              onClick={() => { navigate(`/${lang}`); setMobileMenuOpen(false) }}
+              className={`rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
+                isMainPage ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800'
+              }`}
+            >
+              {t('nav.home')}
+            </button>
+            <button
+              onClick={() => { navigate(`/${lang}/pricing`); setMobileMenuOpen(false) }}
+              className={`rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
+                isPricingPage ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800'
+              }`}
+            >
+              {t('nav.pricing')}
+            </button>
+            <button
+              onClick={() => { navigate(`/${lang}/api`); setMobileMenuOpen(false) }}
+              className={`rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
+                isApiPage ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800'
+              }`}
+            >
+              {t('nav.api')}
+            </button>
+          </nav>
+        </div>
+      )}
 
       {/* Email verification banner */}
       {user && !user.emailVerified && (
