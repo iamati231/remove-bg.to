@@ -843,7 +843,7 @@ export default function App() {
 
       </div>{/* flex-1 end */}
 
-      <footer className="mt-auto border-t border-gray-100 py-6 text-center text-xs text-gray-400 dark:border-gray-700 dark:text-gray-500">
+      <footer className="mt-16 border-t border-gray-100 py-6 text-center text-xs text-gray-400 dark:border-gray-700 dark:text-gray-500">
         {t('footer.notice')}
       </footer>
 
