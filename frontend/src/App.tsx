@@ -269,7 +269,7 @@ export default function App() {
     : user?.email ?? ''
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
+    <div className="min-h-screen flex flex-col bg-gradient-to-br from-indigo-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
       {/* Header */}
       <header className="sticky top-0 z-[60] border-b border-gray-100 bg-white/80 backdrop-blur-sm dark:bg-gray-900/80 dark:border-gray-700">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
@@ -575,6 +575,7 @@ export default function App() {
         </div>
       )}
 
+      <div className="flex-1">
       {/* Email verification banner */}
       {user && !user.emailVerified && (
         <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
@@ -840,7 +841,9 @@ export default function App() {
         <LandingContent />
       )}
 
-      <footer className="mt-16 border-t border-gray-100 py-6 text-center text-xs text-gray-400 dark:border-gray-700 dark:text-gray-500">
+      </div>{/* flex-1 end */}
+
+      <footer className="mt-auto border-t border-gray-100 py-6 text-center text-xs text-gray-400 dark:border-gray-700 dark:text-gray-500">
         {t('footer.notice')}
       </footer>
 
