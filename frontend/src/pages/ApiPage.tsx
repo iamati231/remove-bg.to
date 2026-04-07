@@ -782,7 +782,7 @@ export function ApiPage() {
       </section>
 
       {/* ── 6. API Reference (Swagger-style) ── */}
-      <section className="mb-14">
+      <section>
         <SectionHeader>{t('api.endpointSectionTitle')}</SectionHeader>
         <SwaggerEndpoint t={t} />
       </section>
