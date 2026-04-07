@@ -94,9 +94,11 @@ async def process_image(
         if max(img.size) > max_dim:
             img.thumbnail((max_dim, max_dim), Image.LANCZOS)
             buf = io.BytesIO()
-            img.save(buf, format="JPEG")
+            # JPEG unterstützt kein Alpha (RGBA/LA) → auf RGB konvertieren
+            save_img = img.convert("RGB") if img.mode in ("RGBA", "LA", "P") else img
+            save_img.save(buf, format="JPEG")
             input_bytes = buf.getvalue()
-            logger.info(f"Resized {original_size} → {img.size} (max_dim={max_dim})")
+            logger.info(f"Resized {original_size} → {img.size} (max_dim={max_dim}, mode={img.mode})")
 
         session = get_session()
         # BiRefNet has built-in high-quality edge detection — alpha matting not needed
