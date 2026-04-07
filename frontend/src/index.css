@@ -4,6 +4,31 @@
 
 html {
   scrollbar-gutter: stable;
+  background-color: #f9fafb; /* gray-50 – gleiche Farbe wie body */
+  scrollbar-width: thin;
+  scrollbar-color: #e5e7eb #f9fafb; /* thumb: gray-200, track: gray-50 */
+}
+
+html.dark {
+  background-color: #111827; /* gray-900 */
+  scrollbar-color: #374151 #111827; /* thumb: gray-700, track: gray-900 */
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f9fafb;
+}
+::-webkit-scrollbar-thumb {
+  background: #e5e7eb;
+  border-radius: 3px;
+}
+html.dark ::-webkit-scrollbar-track {
+  background: #111827;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #374151;
 }
 
 body {
