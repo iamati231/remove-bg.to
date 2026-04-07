@@ -274,9 +274,9 @@ export default function App() {
       <header className="sticky top-0 z-[60] border-b border-gray-100 bg-white/80 backdrop-blur-sm dark:bg-gray-900/80 dark:border-gray-700">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
           <button onClick={() => navigate(`/${lang}`)} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-            <img src="/favicon.svg" alt="logo" className="h-10 w-10 rounded-xl" />
+            <img src="/favicon.svg" alt="logo" className="h-7 w-7 rounded-lg sm:h-10 sm:w-10 sm:rounded-xl" />
             <span className="hidden text-lg font-bold text-gray-900 dark:text-white sm:inline">remove-bg.to</span>
-            <span className="text-sm font-bold text-gray-900 dark:text-white sm:hidden">remove-bg.to</span>
+            <span className="text-xs font-bold text-gray-900 dark:text-white sm:hidden">remove-bg.to</span>
           </button>
 
           <div className="flex items-center gap-2 sm:gap-3">
