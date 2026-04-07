@@ -357,13 +357,18 @@ public class JobService {
             if (file.getSize() > maxBytes) {
                 throw new IllegalArgumentException("FILE_TOO_LARGE:" + file.getOriginalFilename() + ":" + (maxBytes / 1024 / 1024));
             }
-            // Verify the bytes are actually a valid image
-            try {
-                if (ImageIO.read(new ByteArrayInputStream(file.getBytes())) == null) {
-                    throw new IllegalArgumentException("UNREADABLE_IMAGE:" + file.getOriginalFilename());
+            // Verify the bytes are actually a valid image.
+            // HEIC/HEIF is not supported by Java ImageIO — skip byte-level validation
+            // and let the worker (Pillow + pillow-heif) handle it.
+            boolean isHeic = "image/heic".equals(ct) || "image/heif".equals(ct);
+            if (!isHeic) {
+                try {
+                    if (ImageIO.read(new ByteArrayInputStream(file.getBytes())) == null) {
+                        throw new IllegalArgumentException("UNREADABLE_IMAGE:" + file.getOriginalFilename());
+                    }
+                } catch (IOException e) {
+                    throw new IllegalArgumentException("FILE_READ_ERROR:" + file.getOriginalFilename());
                 }
-            } catch (IOException e) {
-                throw new IllegalArgumentException("FILE_READ_ERROR:" + file.getOriginalFilename());
             }
         }
     }

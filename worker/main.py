@@ -7,7 +7,11 @@ from fastapi import FastAPI, File, UploadFile, HTTPException, Header
 from fastapi.responses import Response
 from typing import Optional
 from PIL import Image, ImageOps
+from pillow_heif import register_heif_opener
 import rembg
+
+# HEIC/HEIF-Unterstützung für Pillow aktivieren
+register_heif_opener()
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
