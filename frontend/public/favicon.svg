@@ -1,6 +1,66 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#4f46e5"/>
-  <path d="M6 22V10a2 2 0 012-2h16a2 2 0 012 2v12a2 2 0 01-2 2H8a2 2 0 01-2-2z" fill="none" stroke="white" stroke-width="1.5"/>
-  <circle cx="12" cy="14" r="2" fill="white"/>
-  <path d="M6 20l5-5a1.5 1.5 0 012 0l4 4m0 0l2-2a1.5 1.5 0 012 0l3 3" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <!-- Clip auf die linke Hälfte -->
+    <clipPath id="left"><rect x="0" y="0" width="32" height="64"/></clipPath>
+    <!-- Clip auf die rechte Hälfte -->
+    <clipPath id="right"><rect x="32" y="0" width="32" height="64"/></clipPath>
+    <!-- Clip auf die abgerundete Icon-Form -->
+    <clipPath id="icon"><rect width="64" height="64" rx="14"/></clipPath>
+  </defs>
+
+  <!-- Hintergrund gesamt -->
+  <rect width="64" height="64" rx="14" fill="#4f46e5"/>
+
+  <!-- Linke Hälfte: voller Hintergrund (Indigo) bleibt -->
+
+  <!-- Rechte Hälfte: Schachbrett = Transparenz (Hintergrund entfernt) -->
+  <g clip-path="url(#right)">
+    <!-- Schachbrett-Reihen, hell/dunkel alternierend -->
+    <rect x="32" y="0"  width="8" height="8"  fill="#fff" opacity="0.25"/>
+    <rect x="40" y="0"  width="8" height="8"  fill="#fff" opacity="0.08"/>
+    <rect x="48" y="0"  width="8" height="8"  fill="#fff" opacity="0.25"/>
+    <rect x="56" y="0"  width="8" height="8"  fill="#fff" opacity="0.08"/>
+
+    <rect x="32" y="8"  width="8" height="8"  fill="#fff" opacity="0.08"/>
+    <rect x="40" y="8"  width="8" height="8"  fill="#fff" opacity="0.25"/>
+    <rect x="48" y="8"  width="8" height="8"  fill="#fff" opacity="0.08"/>
+    <rect x="56" y="8"  width="8" height="8"  fill="#fff" opacity="0.25"/>
+
+    <rect x="32" y="16" width="8" height="8"  fill="#fff" opacity="0.25"/>
+    <rect x="40" y="16" width="8" height="8"  fill="#fff" opacity="0.08"/>
+    <rect x="48" y="16" width="8" height="8"  fill="#fff" opacity="0.25"/>
+    <rect x="56" y="16" width="8" height="8"  fill="#fff" opacity="0.08"/>
+
+    <rect x="32" y="24" width="8" height="8"  fill="#fff" opacity="0.08"/>
+    <rect x="40" y="24" width="8" height="8"  fill="#fff" opacity="0.25"/>
+    <rect x="48" y="24" width="8" height="8"  fill="#fff" opacity="0.08"/>
+    <rect x="56" y="24" width="8" height="8"  fill="#fff" opacity="0.25"/>
+
+    <rect x="32" y="32" width="8" height="8"  fill="#fff" opacity="0.25"/>
+    <rect x="40" y="32" width="8" height="8"  fill="#fff" opacity="0.08"/>
+    <rect x="48" y="32" width="8" height="8"  fill="#fff" opacity="0.25"/>
+    <rect x="56" y="32" width="8" height="8"  fill="#fff" opacity="0.08"/>
+
+    <rect x="32" y="40" width="8" height="8"  fill="#fff" opacity="0.08"/>
+    <rect x="40" y="40" width="8" height="8"  fill="#fff" opacity="0.25"/>
+    <rect x="48" y="40" width="8" height="8"  fill="#fff" opacity="0.08"/>
+    <rect x="56" y="40" width="8" height="8"  fill="#fff" opacity="0.25"/>
+
+    <rect x="32" y="48" width="8" height="8"  fill="#fff" opacity="0.25"/>
+    <rect x="40" y="48" width="8" height="8"  fill="#fff" opacity="0.08"/>
+    <rect x="48" y="48" width="8" height="8"  fill="#fff" opacity="0.25"/>
+    <rect x="56" y="48" width="8" height="8"  fill="#fff" opacity="0.08"/>
+
+    <rect x="32" y="56" width="8" height="8"  fill="#fff" opacity="0.08"/>
+    <rect x="40" y="56" width="8" height="8"  fill="#fff" opacity="0.25"/>
+    <rect x="48" y="56" width="8" height="8"  fill="#fff" opacity="0.08"/>
+    <rect x="56" y="56" width="8" height="8"  fill="#fff" opacity="0.25"/>
+  </g>
+
+  <!-- Person zentriert (überlappt beide Hälften) -->
+  <circle cx="32" cy="22" r="10" fill="white"/>
+  <path d="M10 58 Q10 40 32 40 Q54 40 54 58" fill="white"/>
+
+  <!-- Trennlinie in der Mitte -->
+  <line x1="32" y1="6" x2="32" y2="58" stroke="white" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.6"/>
 </svg>
