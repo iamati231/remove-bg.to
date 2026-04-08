@@ -127,6 +127,32 @@ public class JobService {
         return job;
     }
 
+    public Job createJobFromBytes(byte[] imageBytes, String filename, String quality, String ownerEmail) throws IOException {
+        String jobId = UUID.randomUUID().toString();
+        Path jobDir = Path.of(storagePath, jobId);
+        Files.createDirectories(jobDir.resolve("input"));
+        Files.createDirectories(jobDir.resolve("output"));
+
+        String fileId = UUID.randomUUID().toString();
+        Path inputPath = jobDir.resolve("input").resolve(fileId + "_" + sanitize(filename));
+        Files.write(inputPath, imageBytes);
+
+        JobFile jf = new JobFile(fileId, filename, imageBytes.length);
+        jf.setInputPath(inputPath);
+        jf.setOutputPath(jobDir.resolve("output").resolve(fileId + ".png"));
+
+        String resolvedQuality = (quality != null && !quality.isBlank()) ? quality : "free";
+        int priority = PriorityRunnable.priorityFor(resolvedQuality);
+        Job job = new Job(jobId, List.of(jf), resolvedQuality, priority, ownerEmail);
+        jobs.put(jobId, job);
+        log.info("Created URL job {} [quality={}, owner={}]", jobId, resolvedQuality,
+                ownerEmail != null ? ownerEmail : "anonymous");
+        jobsCreatedCounter.increment();
+
+        jobExecutor.execute(new PriorityRunnable(priority, () -> processJobInternal(job)));
+        return job;
+    }
+
     // -------------------------------------------------------------------------
     // Async Processing
     // -------------------------------------------------------------------------
@@ -214,6 +240,12 @@ public class JobService {
                         throw new RuntimeException(e);
                     }
                 });
+    }
+
+    public Optional<Path> getInputPath(String jobId, String fileId) {
+        return getJobFile(jobId, fileId)
+                .map(JobFile::getInputPath)
+                .filter(p -> p != null && Files.exists(p));
     }
 
     public Optional<Path> getOutputPath(String jobId, String fileId) {

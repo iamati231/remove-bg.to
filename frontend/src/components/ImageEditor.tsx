@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState, useCallback } from 'react'
+import { useRef, useEffect, useState, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 type BrushMode = 'erase' | 'restore' | 'pan'
@@ -276,29 +276,37 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
     onExport(canvas.toDataURL('image/png'))
   }, [onExport])
 
-  const cursor = brushMode === 'pan' ? 'grab' : 'crosshair'
+  // Round brush cursor sized to match the brush footprint on screen
+  const cursor = useMemo(() => {
+    if (brushMode === 'pan') return 'grab'
+    const r = Math.min(Math.max(Math.round(brushSize * zoom), 4), 80)
+    const size = r * 2 + 4
+    const c = r + 2
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="rgba(0,0,0,0.5)" stroke-width="2.5"/><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="white" stroke-width="1.5"/></svg>`
+    return `url('data:image/svg+xml;charset=utf8,${encodeURIComponent(svg)}') ${c} ${c}, crosshair`
+  }, [brushMode, brushSize, zoom])
 
   return (
-    <div className="flex flex-col gap-3">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-col gap-2">
+      {/* Toolbar — Row 1: mode | brush size | zoom */}
+      <div className="flex items-center gap-2">
         {/* Brush modes */}
-        <div className="flex rounded-lg border border-gray-200 overflow-hidden text-xs sm:text-sm dark:border-gray-600">
+        <div className="flex rounded-lg border border-gray-200 overflow-hidden text-xs dark:border-gray-600 shrink-0">
           <button
             onClick={() => setBrushMode('erase')}
-            className={`px-2 py-1.5 sm:px-3 font-medium transition-colors ${brushMode === 'erase' ? 'bg-rose-500 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
+            className={`px-2.5 py-1.5 font-medium transition-colors ${brushMode === 'erase' ? 'bg-rose-500 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
           >
             {t('editor.erase')}
           </button>
           <button
             onClick={() => setBrushMode('restore')}
-            className={`px-2 py-1.5 sm:px-3 font-medium transition-colors border-l border-gray-200 dark:border-gray-600 ${brushMode === 'restore' ? 'bg-emerald-500 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
+            className={`px-2.5 py-1.5 font-medium transition-colors border-l border-gray-200 dark:border-gray-600 ${brushMode === 'restore' ? 'bg-emerald-500 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
           >
             {t('editor.restore')}
           </button>
           <button
             onClick={() => setBrushMode('pan')}
-            className={`px-2 py-1.5 sm:px-3 font-medium transition-colors border-l border-gray-200 dark:border-gray-600 ${brushMode === 'pan' ? 'bg-blue-500 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
+            className={`px-2.5 py-1.5 font-medium transition-colors border-l border-gray-200 dark:border-gray-600 ${brushMode === 'pan' ? 'bg-blue-500 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
           >
             {t('editor.pan')}
           </button>
@@ -306,43 +314,44 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
 
         {/* Brush size */}
         {brushMode !== 'pan' && (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500 dark:text-gray-400">{t('editor.size')}</span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0">{t('editor.size')}</span>
             <input
               type="range" min={2} max={80} value={brushSize}
               onChange={e => setBrushSize(+e.target.value)}
               className="w-16 sm:w-20 accent-gray-700 dark:accent-gray-300"
             />
-            <span className="text-xs text-gray-700 w-6 tabular-nums dark:text-gray-300">{brushSize}</span>
+            <span className="text-xs text-gray-700 w-5 tabular-nums dark:text-gray-300 shrink-0">{brushSize}</span>
           </div>
         )}
 
-        {/* Zoom */}
-        <div className="flex items-center gap-1 ml-auto">
-          <button onClick={() => zoomBy(0.8)} className="px-2 py-1 text-sm border border-gray-200 rounded hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700">−</button>
-          <span className="text-xs w-12 text-center text-gray-600 tabular-nums dark:text-gray-400">{Math.round(zoom * 100)}%</span>
-          <button onClick={() => zoomBy(1.25)} className="px-2 py-1 text-sm border border-gray-200 rounded hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700">+</button>
+        {/* Zoom — pushed to the right */}
+        <div className="flex items-center gap-1 ml-auto shrink-0">
+          <button onClick={() => zoomBy(0.8)} className="px-2 py-1 text-xs border border-gray-200 rounded hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700">−</button>
+          <span className="text-xs w-10 text-center text-gray-600 tabular-nums dark:text-gray-400">{Math.round(zoom * 100)}%</span>
+          <button onClick={() => zoomBy(1.25)} className="px-2 py-1 text-xs border border-gray-200 rounded hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700">+</button>
         </div>
+      </div>
 
-        {/* Undo / Redo */}
+      {/* Toolbar — Row 2: undo/redo + apply */}
+      <div className="flex items-center gap-2">
         <button
           onClick={undo} disabled={!canUndo}
           title={t('editor.undoTitle')}
-          className="px-2.5 py-1 text-sm border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+          className="px-2.5 py-1 text-xs border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
         >
           ↩ {t('editor.undo')}
         </button>
         <button
           onClick={redo} disabled={!canRedo}
           title={t('editor.redoTitle')}
-          className="px-2.5 py-1 text-sm border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+          className="px-2.5 py-1 text-xs border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
         >
           ↪ {t('editor.redo')}
         </button>
-
         <button
           onClick={handleExport}
-          className="px-3 py-1.5 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-medium"
+          className="ml-auto px-3 py-1.5 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-medium"
         >
           {t('editor.apply')}
         </button>
@@ -355,11 +364,12 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
         style={{
           height: 'clamp(280px, 50vh, 420px)',
           cursor,
+          backgroundColor: '#f0f0f0',
           backgroundImage:
-            'linear-gradient(45deg,#d1d5db 25%,transparent 25%),' +
-            'linear-gradient(-45deg,#d1d5db 25%,transparent 25%),' +
-            'linear-gradient(45deg,transparent 75%,#d1d5db 75%),' +
-            'linear-gradient(-45deg,transparent 75%,#d1d5db 75%)',
+            'linear-gradient(45deg,#c8c8c8 25%,transparent 25%),' +
+            'linear-gradient(-45deg,#c8c8c8 25%,transparent 25%),' +
+            'linear-gradient(45deg,transparent 75%,#c8c8c8 75%),' +
+            'linear-gradient(-45deg,transparent 75%,#c8c8c8 75%)',
           backgroundSize: '16px 16px',
           backgroundPosition: '0 0,0 8px,8px -8px,-8px 0px',
         }}
@@ -383,6 +393,24 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
           <canvas
             ref={canvasRef}
             style={{ display: 'block', imageRendering: zoom > 2 ? 'pixelated' : 'auto' }}
+          />
+          {/* Ghost overlay: shows original image when in restore mode */}
+          <img
+            src={originalSrc}
+            alt=""
+            draggable={false}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              display: 'block',
+              pointerEvents: 'none',
+              imageRendering: zoom > 2 ? 'pixelated' : 'auto',
+              opacity: brushMode === 'restore' ? 0.4 : 0,
+              transition: 'opacity 0.2s ease',
+            }}
           />
         </div>
 

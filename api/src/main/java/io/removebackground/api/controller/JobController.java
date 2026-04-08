@@ -5,6 +5,7 @@ import io.removebackground.api.service.ClientIpService;
 import io.removebackground.api.service.IpRateLimitService;
 import io.removebackground.api.service.JobService;
 import io.removebackground.api.service.UserService;
+import io.removebackground.api.util.UrlFetchUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -138,6 +139,30 @@ public class JobController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    // GET /api/v1/jobs/{jobId}/files/{fileId}/input
+    @GetMapping("/jobs/{jobId}/files/{fileId}/input")
+    public ResponseEntity<byte[]> downloadInputFile(
+            @PathVariable String jobId,
+            @PathVariable String fileId) {
+
+        return jobService.getInputPath(jobId, fileId)
+                .map(path -> {
+                    try {
+                        byte[] bytes = Files.readAllBytes(path);
+                        String filename = path.getFileName().toString();
+                        String ct = filename.endsWith(".png") ? "image/png"
+                                  : filename.endsWith(".webp") ? "image/webp"
+                                  : "image/jpeg";
+                        return ResponseEntity.ok()
+                                .contentType(MediaType.parseMediaType(ct))
+                                .body(bytes);
+                    } catch (IOException e) {
+                        throw new RuntimeException(e);
+                    }
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
     // GET /api/v1/jobs/{jobId}/archive
     @GetMapping("/jobs/{jobId}/archive")
     public ResponseEntity<org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody>
@@ -226,6 +251,107 @@ public class JobController {
             case NOT_FOUND -> ResponseEntity.notFound().build();
             case FORBIDDEN -> ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         };
+    }
+
+    // POST /api/v1/jobs/from-url
+    @PostMapping("/jobs/from-url")
+    public ResponseEntity<?> createJobFromUrl(
+            @RequestBody Map<String, String> body,
+            Authentication auth,
+            HttpServletRequest request) {
+
+        String imageUrl = body.get("url");
+        if (imageUrl == null || imageUrl.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "MISSING_URL"));
+        }
+        if (!imageUrl.startsWith("http://") && !imageUrl.startsWith("https://")) {
+            return ResponseEntity.badRequest().body(Map.of("error", "INVALID_URL"));
+        }
+
+        String ip = clientIpService.resolve(request);
+
+        // Enforce rate limits (same rules as file upload)
+        if (auth == null) {
+            if (ipRateLimitService.isLimitReached(ip)) {
+                return ResponseEntity.status(429).body(Map.of(
+                        "error", "DAILY_LIMIT_REACHED",
+                        "timestamp", Instant.now().toString()));
+            }
+        } else {
+            if (userService.getMonthlyImagesRemaining(auth.getName()) <= 0) {
+                return ResponseEntity.status(429).body(Map.of(
+                        "error", "MONTHLY_LIMIT_REACHED",
+                        "timestamp", Instant.now().toString()));
+            }
+        }
+
+        // Determine quality and max size by plan
+        String quality = "free";
+        long maxBytes = 5L * 1024 * 1024;
+        if (auth != null) {
+            var userOpt = userService.findByEmail(auth.getName());
+            if (userOpt.isPresent()) {
+                var u = userOpt.get();
+                quality  = u.getPlan() == io.removebackground.api.model.User.Plan.FREE ? "free" : "pro";
+                maxBytes = switch (u.getPlan()) {
+                    case PRO     -> 50L * 1024 * 1024;
+                    case STARTER -> 15L * 1024 * 1024;
+                    default      ->  5L * 1024 * 1024;
+                };
+            }
+        }
+
+        // Fetch URL (SSRF-safe)
+        byte[] imageBytes;
+        try {
+            imageBytes = UrlFetchUtil.fetch(imageUrl, maxBytes);
+        } catch (SecurityException e) {
+            log.warn("SSRF attempt blocked for URL: {}", imageUrl);
+            return ResponseEntity.badRequest().body(Map.of("error", "INVALID_URL"));
+        } catch (IOException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "URL_FETCH_FAILED"));
+        }
+
+        if (imageBytes.length > maxBytes) {
+            return ResponseEntity.badRequest().body(Map.of("error", "FILE_TOO_LARGE"));
+        }
+
+        // Validate it's a readable image
+        try {
+            if (javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(imageBytes)) == null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "INVALID_IMAGE"));
+            }
+        } catch (IOException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "INVALID_IMAGE"));
+        }
+
+        // Extract filename from URL path
+        String filename;
+        try {
+            java.net.URL parsed = new java.net.URL(imageUrl);
+            String path = parsed.getPath();
+            filename = path.substring(path.lastIndexOf('/') + 1);
+            if (filename.isBlank()) filename = "image.jpg";
+        } catch (Exception e) {
+            filename = "image.jpg";
+        }
+
+        try {
+            String ownerEmail = auth != null ? auth.getName() : null;
+            Job job = jobService.createJobFromBytes(imageBytes, filename, quality, ownerEmail);
+
+            if (auth == null) {
+                ipRateLimitService.increment(ip, 1);
+            } else {
+                userService.incrementMonthlyImageCount(auth.getName(), 1, "UI");
+            }
+
+            return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(job));
+        } catch (IOException e) {
+            log.error("Failed to create URL job", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(errorBody("FILE_SAVE_ERROR"));
+        }
     }
 
     // -------------------------------------------------------------------------

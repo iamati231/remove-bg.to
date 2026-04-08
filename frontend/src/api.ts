@@ -22,6 +22,11 @@ export async function createJob(
   return data
 }
 
+export async function createJobFromUrl(imageUrl: string): Promise<Job> {
+  const { data } = await api.post<Job>(`${BASE}/jobs/from-url`, { url: imageUrl })
+  return data
+}
+
 export async function getJob(jobId: string): Promise<Job> {
   const { data } = await api.get<Job>(`${BASE}/jobs/${jobId}`)
   return data
@@ -29,6 +34,10 @@ export async function getJob(jobId: string): Promise<Job> {
 
 export function getFileDownloadUrl(jobId: string, fileId: string): string {
   return `${BASE}/jobs/${jobId}/files/${fileId}`
+}
+
+export function getFileInputUrl(jobId: string, fileId: string): string {
+  return `${BASE}/jobs/${jobId}/files/${fileId}/input`
 }
 
 export function getArchiveUrl(jobId: string): string {

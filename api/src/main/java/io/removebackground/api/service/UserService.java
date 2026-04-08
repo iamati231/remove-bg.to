@@ -62,7 +62,7 @@ public class UserService implements UserDetailsService {
         userRepository.save(user);
 
         if (emailService.isEnabled()) {
-            emailService.sendVerificationEmail(lower, token, lang != null ? lang : "de");
+            emailService.sendVerificationEmail(lower, token, lang != null ? lang : "de", true);
         }
 
         return jwtUtil.generate(lower);
@@ -115,7 +115,7 @@ public class UserService implements UserDetailsService {
         user.setVerificationToken(token);
         user.setVerificationTokenExpiry(Instant.now().plus(1, java.time.temporal.ChronoUnit.HOURS));
         userRepository.save(user);
-        emailService.sendVerificationEmail(email, token, lang != null ? lang : "de");
+        emailService.sendVerificationEmail(email, token, lang != null ? lang : "de", false);
     }
 
     @Transactional

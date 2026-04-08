@@ -3,6 +3,7 @@ package io.removebackground.api.controller;
 import io.removebackground.api.model.ApiKey;
 import io.removebackground.api.service.ApiKeyService;
 import io.removebackground.api.service.WorkerClient;
+import io.removebackground.api.util.UrlFetchUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -19,9 +20,6 @@ import org.springframework.web.multipart.MultipartFile;
 import javax.imageio.ImageIO;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.InetAddress;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -156,7 +154,7 @@ public class ApiV2Controller {
                 }
                 long maxBytes = maxBytesForPlan(apiKey.getPlan());
                 try {
-                    imageBytes = fetchUrl(imageUrl, maxBytes);
+                    imageBytes = UrlFetchUtil.fetch(imageUrl, maxBytes);
                 } catch (SecurityException e) {
                     log.warn("SSRF attempt blocked for image_url: {}", imageUrl);
                     return ResponseEntity.badRequest().body(Map.of("error",
@@ -214,81 +212,7 @@ public class ApiV2Controller {
         }
     }
 
-    // ── SSRF-safe URL fetch ───────────────────────────────────────────────────
-
-    private static final int URL_CONNECT_TIMEOUT_MS = 5_000;
-    private static final int URL_READ_TIMEOUT_MS    = 20_000;
-    private static final int URL_MAX_REDIRECTS      = 3;
-
-    /**
-     * Fetches at most {@code maxBytes + 1} bytes from a public HTTP/HTTPS URL.
-     *
-     * <p>Blocks private/loopback/link-local addresses at each hop to prevent
-     * Server-Side Request Forgery (SSRF).  Redirects are followed manually so
-     * every destination is validated before connecting.
-     *
-     * @throws SecurityException if the URL resolves to a private/reserved address
-     * @throws IOException       on network or HTTP errors
-     */
-    private static byte[] fetchUrl(String imageUrl, long maxBytes)
-            throws IOException {
-
-        URL url = new URL(imageUrl);
-
-        for (int hop = 0; hop <= URL_MAX_REDIRECTS; hop++) {
-            // Resolve host and block private / reserved ranges before opening a connection.
-            InetAddress addr = InetAddress.getByName(url.getHost());
-            if (isPrivateAddress(addr)) {
-                throw new SecurityException(
-                        "Host " + url.getHost() + " resolves to a private/reserved address");
-            }
-
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            conn.setInstanceFollowRedirects(false);   // validate each hop
-            conn.setConnectTimeout(URL_CONNECT_TIMEOUT_MS);
-            conn.setReadTimeout(URL_READ_TIMEOUT_MS);
-            conn.setRequestProperty("User-Agent", "remove-bg.to/1.0");
-
-            int status = conn.getResponseCode();
-
-            if (status == 301 || status == 302 || status == 303
-                    || status == 307 || status == 308) {
-                String location = conn.getHeaderField("Location");
-                conn.disconnect();
-                if (location == null || location.isBlank()) {
-                    throw new IOException("Redirect without Location header");
-                }
-                url = new URL(url, location);   // resolve relative redirects
-                continue;
-            }
-
-            if (status < 200 || status >= 300) {
-                conn.disconnect();
-                throw new IOException("HTTP " + status + " fetching image_url");
-            }
-
-            // Read at most maxBytes+1 so the caller can detect over-limit.
-            try (InputStream is = conn.getInputStream()) {
-                return is.readNBytes((int) maxBytes + 1);
-            } finally {
-                conn.disconnect();
-            }
-        }
-        throw new IOException("Too many redirects for image_url");
-    }
-
-    /**
-     * Returns {@code true} for addresses that must never be reached via
-     * user-supplied URLs: loopback, link-local (169.254/16), site-local
-     * (10/8, 172.16/12, 192.168/16), multicast, and unresolved.
-     */
-    private static boolean isPrivateAddress(InetAddress addr) {
-        return addr.isLoopbackAddress()
-            || addr.isSiteLocalAddress()
-            || addr.isLinkLocalAddress()
-            || addr.isMulticastAddress()
-            || addr.isAnyLocalAddress();
-    }
+    // URL fetch now delegated to UrlFetchUtil (shared with JobController)
 
     private String extractToken(String header) {
         if (header == null) return null;

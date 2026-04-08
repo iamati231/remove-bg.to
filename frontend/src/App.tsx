@@ -22,7 +22,7 @@ import { useAuth } from './hooks/useAuth'
 import { useSEO } from './hooks/useSEO'
 import { CookieBanner } from './components/CookieBanner'
 import { DatenschutzPage } from './pages/DatenschutzPage'
-import { createJob, getFileDownloadUrl, deleteJob, createCheckout, cancelSubscription } from './api'
+import { createJob, createJobFromUrl, getFileDownloadUrl, getFileInputUrl, deleteJob, createCheckout, cancelSubscription } from './api'
 import { compositeAndExport, getExtension } from './utils/imageUtils'
 import type { OutputFormat } from './utils/imageUtils'
 import type { Job, LocalFile } from './types'
@@ -116,6 +116,7 @@ export default function App() {
   const [job, setJob] = useState<Job | null>(null)
   const [appState, setAppState] = useState<AppState>('idle')
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [urlInput, setUrlInput] = useState('')
   const [editedImages, setEditedImages] = useState<Record<string, string>>({})
   const [backgrounds, setBackgrounds] = useState<Record<string, string>>({})
   const [zipLoading, setZipLoading] = useState(false)
@@ -228,6 +229,40 @@ export default function App() {
       } else {
         const apiCode = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
         const message = apiCode ? t(`errors.${apiCode}`, { defaultValue: err instanceof Error ? err.message : t('errors.unknown') }) : (err instanceof Error ? err.message : t('errors.unknown'))
+        setSubmitError(message)
+      }
+    }
+  }
+
+  const handleUrlSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const url = urlInput.trim()
+    if (!url) return
+    setUrlInput('')
+    setSubmitError(null)
+    setAppState('submitting')
+    try {
+      const job = await createJobFromUrl(url)
+      // Build a synthetic LocalFile so FilePreview can show before/after + edit/download
+      const filename = url.split('/').pop()?.split('?')[0] || 'image.jpg'
+      const firstFile = job.files[0]
+      const syntheticLocalFile: LocalFile = {
+        file: new File([], filename),
+        preview: getFileInputUrl(job.id, firstFile.id),
+      }
+      setLocalFiles([syntheticLocalFile])
+      setJob(job)
+      setAppState('processing')
+    } catch (err: unknown) {
+      setAppState('idle')
+      const axiosErr = err as { response?: { status?: number; data?: { error?: string } } }
+      if (axiosErr?.response?.status === 429) {
+        setShowPlansModal(true)
+      } else {
+        const apiCode = axiosErr?.response?.data?.error
+        const message = apiCode
+          ? t(`errors.${apiCode}`, { defaultValue: t('errors.unknown') })
+          : (err instanceof Error ? err.message : t('errors.unknown'))
         setSubmitError(message)
       }
     }
@@ -712,6 +747,31 @@ export default function App() {
                 maxSizeMb={maxSizeMb}
                 onLimitReached={user?.plan !== 'PRO' ? () => setShowPlansModal(true) : undefined}
               />
+              {localFiles.length === 0 && (
+                <div className="mt-3">
+                  <div className="flex items-center gap-3">
+                    <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
+                    <span className="text-xs text-gray-400 dark:text-gray-500">{t('dropzone.urlOr')}</span>
+                    <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
+                  </div>
+                  <form onSubmit={handleUrlSubmit} className="mt-3 flex gap-2">
+                    <input
+                      type="url"
+                      value={urlInput}
+                      onChange={(e) => setUrlInput(e.target.value)}
+                      placeholder={t('dropzone.urlPlaceholder')}
+                      className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:placeholder-gray-500"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!urlInput.trim()}
+                      className="shrink-0 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-40"
+                    >
+                      {t('dropzone.urlSubmit')}
+                    </button>
+                  </form>
+                </div>
+              )}
             </div>
           )}
 
@@ -857,11 +917,11 @@ export default function App() {
         <p>{t('footer.notice')}</p>
         <p className="mt-2 flex items-center justify-center gap-3">
           <button onClick={() => navigate(`/${lang}/datenschutz`)} className="hover:text-gray-600 dark:hover:text-gray-300 hover:underline transition-colors">
-            Datenschutz
+            {t('footer.privacy')}
           </button>
           <span>·</span>
           <a href="mailto:info@remove-bg.to" className="hover:text-gray-600 dark:hover:text-gray-300 hover:underline transition-colors">
-            Kontakt
+            {t('footer.contact')}
           </a>
         </p>
       </footer>

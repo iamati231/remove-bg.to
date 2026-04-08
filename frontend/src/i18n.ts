@@ -33,6 +33,9 @@ const resources = {
         errorInvalidType: '„{{name}}" ist kein PNG, JPG, WebP oder HEIC',
         errorTooMany: 'Maximal {{max}} Dateien erlaubt',
         paste: 'oder Strg+V zum Einfügen aus Zwischenablage',
+        urlOr: 'oder per URL',
+        urlPlaceholder: 'Bild-URL einfügen…',
+        urlSubmit: 'Laden',
       },
       filePreview: { compare: 'Vergleich', download: 'Laden', quickDownload: 'Direkt laden', hdDownloadTitle: '1× HD-Download (volle Auflösung) – einmal pro Monat kostenlos', hdCreditExhausted: 'HD-Credit bereits verwendet. Verfügbar ab nächstem Monat.', hdDownloadFailed: 'HD-Download fehlgeschlagen.' },
       modal: {
@@ -74,7 +77,7 @@ const resources = {
         image: 'Bild hochladen',
         templates: 'Vorlagen:',
       },
-      footer: { notice: 'Bilder werden automatisch nach 30 Minuten gelöscht. Kostenlos, schnell, datenschutzfreundlich.' },
+      footer: { notice: 'Bilder werden automatisch nach 30 Minuten gelöscht. Kostenlos, schnell, datenschutzfreundlich.', privacy: 'Datenschutz', contact: 'Kontakt' },
       errors: {
         totalSizeExceeded: 'Die gesamte Upload-Größe ({{totalMb}} MB) überschreitet das Limit von {{limitMb}} MB für deinen Plan.',
         unknown: 'Ein unbekannter Fehler ist aufgetreten.',
@@ -86,6 +89,10 @@ const resources = {
         UNREADABLE_IMAGE: 'Eine Datei konnte nicht als Bild gelesen werden.',
         FILE_READ_ERROR: 'Eine Datei konnte nicht gelesen werden.',
         FILE_SAVE_ERROR: 'Interner Fehler beim Speichern der Dateien.',
+        URL_FETCH_FAILED: 'Bild konnte nicht von der URL geladen werden.',
+        INVALID_URL: 'Ungültige URL. Nur öffentliche HTTP/HTTPS-URLs erlaubt.',
+        INVALID_IMAGE: 'Die URL enthält kein gültiges Bild.',
+        MISSING_URL: 'Bitte eine URL eingeben.',
       },
       auth: {
         tabLogin: 'Anmelden',
@@ -376,6 +383,9 @@ const resources = {
         errorInvalidType: '"{{name}}" is not a PNG, JPG, WebP or HEIC',
         errorTooMany: 'Maximum {{max}} files allowed',
         paste: 'or Ctrl+V to paste from clipboard',
+        urlOr: 'or via URL',
+        urlPlaceholder: 'Paste image URL…',
+        urlSubmit: 'Load',
       },
       filePreview: { compare: 'Compare', download: 'Download', quickDownload: 'Quick download', hdDownloadTitle: '1× HD download (full resolution) – once per month, free', hdCreditExhausted: 'HD credit already used. Available again next month.', hdDownloadFailed: 'HD download failed.' },
       modal: {
@@ -417,7 +427,7 @@ const resources = {
         image: 'Upload image',
         templates: 'Templates:',
       },
-      footer: { notice: 'Images are automatically deleted after 30 minutes. Free, fast, privacy-friendly.' },
+      footer: { notice: 'Images are automatically deleted after 30 minutes. Free, fast, privacy-friendly.', privacy: 'Privacy Policy', contact: 'Contact' },
       errors: {
         totalSizeExceeded: 'Total upload size ({{totalMb}} MB) exceeds the {{limitMb}} MB limit for your plan.',
         unknown: 'An unknown error occurred.',
@@ -429,6 +439,10 @@ const resources = {
         UNREADABLE_IMAGE: 'A file could not be read as an image.',
         FILE_READ_ERROR: 'A file could not be read.',
         FILE_SAVE_ERROR: 'Internal error while saving files.',
+        URL_FETCH_FAILED: 'Could not load image from the URL.',
+        INVALID_URL: 'Invalid URL. Only public HTTP/HTTPS URLs are allowed.',
+        INVALID_IMAGE: 'The URL does not contain a valid image.',
+        MISSING_URL: 'Please enter a URL.',
       },
       auth: {
         tabLogin: 'Sign in',
@@ -719,6 +733,9 @@ const resources = {
         errorInvalidType: "« {{name}} » n'est pas un PNG, JPG, WebP ou HEIC",
         errorTooMany: '{{max}} fichiers maximum autorisés',
         paste: 'ou Ctrl+V pour coller depuis le presse-papiers',
+        urlOr: 'ou par URL',
+        urlPlaceholder: 'Coller l\'URL de l\'image…',
+        urlSubmit: 'Charger',
       },
       filePreview: { compare: 'Comparer', download: 'Télécharger', quickDownload: 'Téléchargement rapide', hdDownloadTitle: '1× téléchargement HD (pleine résolution) – une fois par mois, gratuit', hdCreditExhausted: 'Crédit HD déjà utilisé. Disponible le mois prochain.', hdDownloadFailed: 'Échec du téléchargement HD.' },
       modal: {
@@ -760,7 +777,7 @@ const resources = {
         image: 'Importer une image',
         templates: 'Modèles :',
       },
-      footer: { notice: 'Les images sont supprimées automatiquement après 30 minutes. Gratuit, rapide, respectueux de la vie privée.' },
+      footer: { notice: 'Les images sont supprimées automatiquement après 30 minutes. Gratuit, rapide, respectueux de la vie privée.', privacy: 'Politique de confidentialité', contact: 'Contact' },
       errors: {
         totalSizeExceeded: 'La taille totale ({{totalMb}} Mo) dépasse la limite de {{limitMb}} Mo pour votre plan.',
         unknown: 'Une erreur inconnue est survenue.',
@@ -772,6 +789,10 @@ const resources = {
         UNREADABLE_IMAGE: "Un fichier n'a pas pu être lu comme image.",
         FILE_READ_ERROR: "Un fichier n'a pas pu être lu.",
         FILE_SAVE_ERROR: 'Erreur interne lors de la sauvegarde des fichiers.',
+        URL_FETCH_FAILED: 'Impossible de charger l\'image depuis l\'URL.',
+        INVALID_URL: 'URL invalide. Seules les URLs HTTP/HTTPS publiques sont autorisées.',
+        INVALID_IMAGE: 'L\'URL ne contient pas d\'image valide.',
+        MISSING_URL: 'Veuillez saisir une URL.',
       },
       auth: {
         tabLogin: 'Connexion',
@@ -1037,6 +1058,9 @@ const resources = {
         errorInvalidType: '"{{name}}" no es PNG, JPG, WebP ni HEIC',
         errorTooMany: 'Máximo {{max}} archivos permitidos',
         paste: 'o Ctrl+V para pegar desde el portapapeles',
+        urlOr: 'o por URL',
+        urlPlaceholder: 'Pegar URL de imagen…',
+        urlSubmit: 'Cargar',
       },
       filePreview: { compare: 'Comparar', download: 'Descargar', quickDownload: 'Descarga rápida', hdDownloadTitle: '1× descarga HD (resolución completa) – una vez al mes, gratis', hdCreditExhausted: 'Crédito HD ya utilizado. Disponible el próximo mes.', hdDownloadFailed: 'Error en la descarga HD.' },
       modal: {
@@ -1078,7 +1102,7 @@ const resources = {
         image: 'Subir imagen',
         templates: 'Plantillas:',
       },
-      footer: { notice: 'Las imágenes se eliminan automáticamente después de 30 minutos. Gratis, rápido, respetuoso con la privacidad.' },
+      footer: { notice: 'Las imágenes se eliminan automáticamente después de 30 minutos. Gratis, rápido, respetuoso con la privacidad.', privacy: 'Política de privacidad', contact: 'Contacto' },
       errors: {
         totalSizeExceeded: 'El tamaño total ({{totalMb}} MB) supera el límite de {{limitMb}} MB de tu plan.',
         unknown: 'Ocurrió un error desconocido.',
@@ -1090,6 +1114,10 @@ const resources = {
         UNREADABLE_IMAGE: 'Un archivo no pudo leerse como imagen.',
         FILE_READ_ERROR: 'Un archivo no pudo leerse.',
         FILE_SAVE_ERROR: 'Error interno al guardar los archivos.',
+        URL_FETCH_FAILED: 'No se pudo cargar la imagen desde la URL.',
+        INVALID_URL: 'URL no válida. Solo se permiten URLs HTTP/HTTPS públicas.',
+        INVALID_IMAGE: 'La URL no contiene una imagen válida.',
+        MISSING_URL: 'Por favor, introduce una URL.',
       },
       auth: {
         tabLogin: 'Iniciar sesión',
@@ -1355,6 +1383,9 @@ const resources = {
         errorInvalidType: '"{{name}}" PNG, JPG, WebP veya HEIC değil',
         errorTooMany: 'En fazla {{max}} dosyaya izin verilir',
         paste: 'veya panodan yapıştırmak için Ctrl+V',
+        urlOr: 'veya URL ile',
+        urlPlaceholder: 'Resim URL\'si yapıştır…',
+        urlSubmit: 'Yükle',
       },
       filePreview: { compare: 'Karşılaştır', download: 'İndir', quickDownload: 'Hızlı indir', hdDownloadTitle: '1× HD indirme (tam çözünürlük) – ayda bir kez ücretsiz', hdCreditExhausted: 'HD kredisi zaten kullanıldı. Gelecek ay tekrar kullanılabilir.', hdDownloadFailed: 'HD indirme başarısız.' },
       modal: {
@@ -1396,7 +1427,7 @@ const resources = {
         image: 'Resim yükle',
         templates: 'Şablonlar:',
       },
-      footer: { notice: 'Resimler 30 dakika sonra otomatik olarak silinir. Ücretsiz, hızlı, gizliliğe duyarlı.' },
+      footer: { notice: 'Resimler 30 dakika sonra otomatik olarak silinir. Ücretsiz, hızlı, gizliliğe duyarlı.', privacy: 'Gizlilik Politikası', contact: 'İletişim' },
       errors: {
         totalSizeExceeded: 'Toplam yükleme boyutu ({{totalMb}} MB), planınız için {{limitMb}} MB sınırını aşıyor.',
         unknown: 'Bilinmeyen bir hata oluştu.',
@@ -1408,6 +1439,10 @@ const resources = {
         UNREADABLE_IMAGE: 'Bir dosya resim olarak okunamadı.',
         FILE_READ_ERROR: 'Bir dosya okunamadı.',
         FILE_SAVE_ERROR: 'Dosyalar kaydedilirken dahili hata oluştu.',
+        URL_FETCH_FAILED: 'URL\'den resim yüklenemedi.',
+        INVALID_URL: 'Geçersiz URL. Yalnızca genel HTTP/HTTPS URL\'lerine izin verilir.',
+        INVALID_IMAGE: 'URL geçerli bir resim içermiyor.',
+        MISSING_URL: 'Lütfen bir URL girin.',
       },
       auth: {
         tabLogin: 'Giriş yap',
