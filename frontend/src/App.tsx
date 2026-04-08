@@ -20,6 +20,8 @@ import { useJobPolling } from './hooks/useJobPolling'
 import { useDarkMode } from './hooks/useDarkMode'
 import { useAuth } from './hooks/useAuth'
 import { useSEO } from './hooks/useSEO'
+import { CookieBanner } from './components/CookieBanner'
+import { DatenschutzPage } from './pages/DatenschutzPage'
 import { createJob, getFileDownloadUrl, deleteJob, createCheckout, cancelSubscription } from './api'
 import { compositeAndExport, getExtension } from './utils/imageUtils'
 import type { OutputFormat } from './utils/imageUtils'
@@ -647,6 +649,9 @@ export default function App() {
       {/* API page */}
       {isApiPage && <ApiPage />}
 
+      {/* Datenschutz page */}
+      {page === 'datenschutz' && <DatenschutzPage />}
+
       {/* Pricing page */}
       {isPricingPage && (
         <PricingPage
@@ -849,8 +854,19 @@ export default function App() {
       </div>{/* flex-1 end */}
 
       <footer className="mt-16 border-t border-gray-100 py-6 text-center text-xs text-gray-400 dark:border-gray-700 dark:text-gray-500">
-        {t('footer.notice')}
+        <p>{t('footer.notice')}</p>
+        <p className="mt-2 flex items-center justify-center gap-3">
+          <button onClick={() => navigate(`/${lang}/datenschutz`)} className="hover:text-gray-600 dark:hover:text-gray-300 hover:underline transition-colors">
+            Datenschutz
+          </button>
+          <span>·</span>
+          <a href="mailto:info@remove-bg.to" className="hover:text-gray-600 dark:hover:text-gray-300 hover:underline transition-colors">
+            Kontakt
+          </a>
+        </p>
       </footer>
+
+      <CookieBanner />
 
       {showAuthModal && (
         <AuthModal
