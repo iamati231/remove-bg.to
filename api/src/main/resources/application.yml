@@ -114,6 +114,7 @@ sentry:
   dsn: ${SENTRY_DSN_BACKEND:}
   traces-sample-rate: 0.1
   environment: ${SENTRY_ENVIRONMENT:production}
+  send-default-pii: true
   logging:
     minimum-event-level: error
     minimum-breadcrumb-level: warn
