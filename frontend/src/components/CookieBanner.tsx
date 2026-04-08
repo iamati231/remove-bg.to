@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { getConsentStatus, setConsentStatus, grantAnalyticsConsent, denyAnalyticsConsent } from '../hooks/useAnalytics'
 
 export function CookieBanner() {
   const [visible, setVisible] = useState(false)
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { lang = 'de' } = useParams<{ lang: string }>()
 
   useEffect(() => {
@@ -41,16 +43,15 @@ export function CookieBanner() {
           {/* Text */}
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-gray-900 dark:text-white">
-              🍪 Wir verwenden Cookies
+              {t('cookie.title')}
             </p>
             <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-              Mit deiner Zustimmung nutzen wir Google Analytics, um zu verstehen wie Besucher unsere Website verwenden.
-              Bei Ablehnung werden keinerlei Daten erhoben. Mehr Infos in unserer{' '}
+              {t('cookie.text')}{' '}
               <button
                 onClick={() => navigate(`/${lang}/datenschutz`)}
                 className="text-indigo-600 hover:underline dark:text-indigo-400"
               >
-                Datenschutzerklärung
+                {t('cookie.privacy')}
               </button>
               .
             </p>
@@ -62,13 +63,13 @@ export function CookieBanner() {
               onClick={reject}
               className="rounded-lg border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors"
             >
-              Ablehnen
+              {t('cookie.reject')}
             </button>
             <button
               onClick={accept}
               className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition-colors"
             >
-              Akzeptieren
+              {t('cookie.accept')}
             </button>
           </div>
         </div>

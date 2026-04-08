@@ -78,6 +78,7 @@ const resources = {
         templates: 'Vorlagen:',
       },
       footer: { notice: 'Bilder werden automatisch nach 30 Minuten gelöscht. Kostenlos, schnell, datenschutzfreundlich.', privacy: 'Datenschutz', contact: 'Kontakt' },
+      cookie: { title: '🍪 Wir verwenden Cookies', text: 'Mit deiner Zustimmung nutzen wir Google Analytics, um zu verstehen wie Besucher unsere Website verwenden. Bei Ablehnung werden keinerlei Daten erhoben. Mehr Infos in unserer', privacy: 'Datenschutzerklärung', accept: 'Akzeptieren', reject: 'Ablehnen' },
       errors: {
         totalSizeExceeded: 'Die gesamte Upload-Größe ({{totalMb}} MB) überschreitet das Limit von {{limitMb}} MB für deinen Plan.',
         unknown: 'Ein unbekannter Fehler ist aufgetreten.',
@@ -428,6 +429,7 @@ const resources = {
         templates: 'Templates:',
       },
       footer: { notice: 'Images are automatically deleted after 30 minutes. Free, fast, privacy-friendly.', privacy: 'Privacy Policy', contact: 'Contact' },
+      cookie: { title: '🍪 We use cookies', text: 'With your consent, we use Google Analytics to understand how visitors use our website. If you decline, no data is collected at all. More info in our', privacy: 'Privacy Policy', accept: 'Accept', reject: 'Decline' },
       errors: {
         totalSizeExceeded: 'Total upload size ({{totalMb}} MB) exceeds the {{limitMb}} MB limit for your plan.',
         unknown: 'An unknown error occurred.',
@@ -778,6 +780,7 @@ const resources = {
         templates: 'Modèles :',
       },
       footer: { notice: 'Les images sont supprimées automatiquement après 30 minutes. Gratuit, rapide, respectueux de la vie privée.', privacy: 'Politique de confidentialité', contact: 'Contact' },
+      cookie: { title: '🍪 Nous utilisons des cookies', text: 'Avec votre consentement, nous utilisons Google Analytics pour comprendre comment les visiteurs utilisent notre site. En cas de refus, aucune donnée n\'est collectée. Plus d\'infos dans notre', privacy: 'Politique de confidentialité', accept: 'Accepter', reject: 'Refuser' },
       errors: {
         totalSizeExceeded: 'La taille totale ({{totalMb}} Mo) dépasse la limite de {{limitMb}} Mo pour votre plan.',
         unknown: 'Une erreur inconnue est survenue.',
@@ -1103,6 +1106,7 @@ const resources = {
         templates: 'Plantillas:',
       },
       footer: { notice: 'Las imágenes se eliminan automáticamente después de 30 minutos. Gratis, rápido, respetuoso con la privacidad.', privacy: 'Política de privacidad', contact: 'Contacto' },
+      cookie: { title: '🍪 Usamos cookies', text: 'Con tu consentimiento, usamos Google Analytics para entender cómo los visitantes utilizan nuestro sitio. Si rechazas, no se recopila ningún dato. Más información en nuestra', privacy: 'Política de privacidad', accept: 'Aceptar', reject: 'Rechazar' },
       errors: {
         totalSizeExceeded: 'El tamaño total ({{totalMb}} MB) supera el límite de {{limitMb}} MB de tu plan.',
         unknown: 'Ocurrió un error desconocido.',
@@ -1428,6 +1432,7 @@ const resources = {
         templates: 'Şablonlar:',
       },
       footer: { notice: 'Resimler 30 dakika sonra otomatik olarak silinir. Ücretsiz, hızlı, gizliliğe duyarlı.', privacy: 'Gizlilik Politikası', contact: 'İletişim' },
+      cookie: { title: '🍪 Çerez kullanıyoruz', text: 'Onayınızla, ziyaretçilerin sitemizi nasıl kullandığını anlamak için Google Analytics kullanıyoruz. Reddetmeniz durumunda hiçbir veri toplanmaz. Daha fazla bilgi için', privacy: 'Gizlilik Politikamıza', accept: 'Kabul Et', reject: 'Reddet' },
       errors: {
         totalSizeExceeded: 'Toplam yükleme boyutu ({{totalMb}} MB), planınız için {{limitMb}} MB sınırını aşıyor.',
         unknown: 'Bilinmeyen bir hata oluştu.',
