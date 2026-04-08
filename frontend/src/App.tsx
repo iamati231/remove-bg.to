@@ -19,6 +19,7 @@ import { ChangePasswordModal } from './components/ChangePasswordModal'
 import { useJobPolling } from './hooks/useJobPolling'
 import { useDarkMode } from './hooks/useDarkMode'
 import { useAuth } from './hooks/useAuth'
+import { useSEO } from './hooks/useSEO'
 import { createJob, getFileDownloadUrl, deleteJob, createCheckout, cancelSubscription } from './api'
 import { compositeAndExport, getExtension } from './utils/imageUtils'
 import type { OutputFormat } from './utils/imageUtils'
@@ -78,6 +79,10 @@ export default function App() {
 
   const maxFilesPerJob = user?.maxFilesPerJob ?? 1
   const maxSizeMb = user?.maxFileSizeMb ?? 5
+
+  // SEO: dynamische Title, Description, OG, hreflang pro Seite & Sprache
+  const seoPage = page === 'pricing' ? 'pricing' : page === 'api' ? 'api' : page === 'home' || page === '' ? 'home' : 'other'
+  useSEO(lang ?? 'de', seoPage as 'home' | 'pricing' | 'api' | 'other')
 
   // Sync lang with URL param
   useEffect(() => {

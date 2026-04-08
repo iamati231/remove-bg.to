@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://remove-bg.to/sitemap.xml

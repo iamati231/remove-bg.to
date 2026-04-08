@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+
+  <!-- Startseite / Home -->
+  <url>
+    <loc>https://remove-bg.to/de</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://remove-bg.to/de"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://remove-bg.to/en"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://remove-bg.to/fr"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://remove-bg.to/es"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://remove-bg.to/tr"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://remove-bg.to/de"/>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://remove-bg.to/en</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://remove-bg.to/de"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://remove-bg.to/en"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://remove-bg.to/fr"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://remove-bg.to/es"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://remove-bg.to/tr"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://remove-bg.to/de"/>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://remove-bg.to/fr</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://remove-bg.to/de"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://remove-bg.to/en"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://remove-bg.to/fr"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://remove-bg.to/es"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://remove-bg.to/tr"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://remove-bg.to/de"/>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://remove-bg.to/es</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://remove-bg.to/de"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://remove-bg.to/en"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://remove-bg.to/fr"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://remove-bg.to/es"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://remove-bg.to/tr"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://remove-bg.to/de"/>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://remove-bg.to/tr</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://remove-bg.to/de"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://remove-bg.to/en"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://remove-bg.to/fr"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://remove-bg.to/es"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://remove-bg.to/tr"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://remove-bg.to/de"/>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+
+  <!-- Preisseite / Pricing -->
+  <url>
+    <loc>https://remove-bg.to/de/pricing</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://remove-bg.to/de/pricing"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://remove-bg.to/en/pricing"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://remove-bg.to/fr/pricing"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://remove-bg.to/es/pricing"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://remove-bg.to/tr/pricing"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://remove-bg.to/de/pricing"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://remove-bg.to/en/pricing</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://remove-bg.to/de/pricing"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://remove-bg.to/en/pricing"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://remove-bg.to/fr/pricing"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://remove-bg.to/es/pricing"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://remove-bg.to/tr/pricing"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://remove-bg.to/de/pricing"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://remove-bg.to/fr/pricing</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://remove-bg.to/de/pricing"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://remove-bg.to/en/pricing"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://remove-bg.to/fr/pricing"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://remove-bg.to/es/pricing"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://remove-bg.to/tr/pricing"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://remove-bg.to/de/pricing"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://remove-bg.to/es/pricing</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://remove-bg.to/de/pricing"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://remove-bg.to/en/pricing"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://remove-bg.to/fr/pricing"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://remove-bg.to/es/pricing"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://remove-bg.to/tr/pricing"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://remove-bg.to/de/pricing"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://remove-bg.to/tr/pricing</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://remove-bg.to/de/pricing"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://remove-bg.to/en/pricing"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://remove-bg.to/fr/pricing"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://remove-bg.to/es/pricing"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://remove-bg.to/tr/pricing"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://remove-bg.to/de/pricing"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+  <!-- API-Seite -->
+  <url>
+    <loc>https://remove-bg.to/de/api</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://remove-bg.to/de/api"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://remove-bg.to/en/api"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://remove-bg.to/fr/api"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://remove-bg.to/es/api"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://remove-bg.to/tr/api"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://remove-bg.to/de/api"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://remove-bg.to/en/api</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://remove-bg.to/de/api"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://remove-bg.to/en/api"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://remove-bg.to/fr/api"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://remove-bg.to/es/api"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://remove-bg.to/tr/api"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://remove-bg.to/de/api"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://remove-bg.to/fr/api</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://remove-bg.to/de/api"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://remove-bg.to/en/api"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://remove-bg.to/fr/api"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://remove-bg.to/es/api"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://remove-bg.to/tr/api"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://remove-bg.to/de/api"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://remove-bg.to/es/api</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://remove-bg.to/de/api"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://remove-bg.to/en/api"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://remove-bg.to/fr/api"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://remove-bg.to/es/api"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://remove-bg.to/tr/api"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://remove-bg.to/de/api"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://remove-bg.to/tr/api</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://remove-bg.to/de/api"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://remove-bg.to/en/api"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://remove-bg.to/fr/api"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://remove-bg.to/es/api"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://remove-bg.to/tr/api"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://remove-bg.to/de/api"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+</urlset>
