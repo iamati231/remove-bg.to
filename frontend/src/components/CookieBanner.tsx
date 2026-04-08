@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { getConsentStatus, setConsentStatus, loadGoogleAnalytics } from '../hooks/useAnalytics'
+import { getConsentStatus, setConsentStatus, grantAnalyticsConsent, denyAnalyticsConsent } from '../hooks/useAnalytics'
 
 export function CookieBanner() {
   const [visible, setVisible] = useState(false)
@@ -8,22 +8,20 @@ export function CookieBanner() {
   const { lang = 'de' } = useParams<{ lang: string }>()
 
   useEffect(() => {
-    // Banner nur zeigen wenn noch keine Entscheidung getroffen wurde
     if (getConsentStatus() === null) {
       setVisible(true)
-    } else if (getConsentStatus() === 'accepted') {
-      loadGoogleAnalytics()
     }
   }, [])
 
   const accept = () => {
     setConsentStatus('accepted')
-    loadGoogleAnalytics()
+    grantAnalyticsConsent()
     setVisible(false)
   }
 
   const reject = () => {
     setConsentStatus('rejected')
+    denyAnalyticsConsent()
     setVisible(false)
   }
 

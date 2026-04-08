@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom'
-import { setConsentStatus } from '../hooks/useAnalytics'
+import { setConsentStatus, denyAnalyticsConsent } from '../hooks/useAnalytics'
 
 export function DatenschutzPage() {
   const navigate = useNavigate()
@@ -7,6 +7,7 @@ export function DatenschutzPage() {
 
   const revokeConsent = () => {
     setConsentStatus('rejected')
+    denyAnalyticsConsent()
     alert(lang === 'de' ? 'Deine Zustimmung wurde widerrufen.' : 'Your consent has been revoked.')
   }
 

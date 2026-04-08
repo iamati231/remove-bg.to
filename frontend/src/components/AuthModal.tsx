@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { trackEvent } from '../hooks/useAnalytics'
 import type { AuthUser } from '../hooks/useAuth'
 
 interface Props {
@@ -54,7 +55,9 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
 
       if (data.emailVerified === false) {
         setRegistrationPending(true)
+        trackEvent('sign_up')
       } else {
+        trackEvent(tab === 'register' ? 'sign_up' : 'login')
         onSuccess({
           email: data.email,
           plan: data.plan,

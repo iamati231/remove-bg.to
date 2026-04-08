@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { StatusBadge } from './StatusBadge'
 import { ImageModal } from './ImageModal'
 import { getFileDownloadUrl, hdDownloadFile } from '../api'
+import { trackEvent } from '../hooks/useAnalytics'
 import { compositeAndExport, getExtension } from '../utils/imageUtils'
 import type { OutputFormat } from '../utils/imageUtils'
 import type { JobFile, LocalFile } from '../types'
@@ -98,6 +99,7 @@ export function FilePreview({
       a.download = `${lf.file.name.replace(/\.[^.]+$/, '')}_no-bg.${ext}`
       a.click()
       URL.revokeObjectURL(url)
+      trackEvent('image_download', { format: outputFormat, hd: false })
     } finally {
       setDownloadingIndex(null)
     }
@@ -114,6 +116,7 @@ export function FilePreview({
       a.download = `${lf.file.name.replace(/\.[^.]+$/, '')}_no-bg_hd.png`
       a.click()
       URL.revokeObjectURL(url)
+      trackEvent('image_download', { format: 'png', hd: true })
       onHdCreditUsed?.()
     } catch (e) {
       const msg = e instanceof Error ? e.message : ''

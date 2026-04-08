@@ -22,6 +22,7 @@ import { useAuth } from './hooks/useAuth'
 import { useSEO } from './hooks/useSEO'
 import { CookieBanner } from './components/CookieBanner'
 import { DatenschutzPage } from './pages/DatenschutzPage'
+import { initConsentMode, trackEvent } from './hooks/useAnalytics'
 import { createJob, createJobFromUrl, getFileDownloadUrl, getFileInputUrl, deleteJob, createCheckout, cancelSubscription } from './api'
 import { compositeAndExport, getExtension } from './utils/imageUtils'
 import type { OutputFormat } from './utils/imageUtils'
@@ -85,6 +86,9 @@ export default function App() {
   // SEO: dynamische Title, Description, OG, hreflang pro Seite & Sprache
   const seoPage = page === 'pricing' ? 'pricing' : page === 'api' ? 'api' : page === 'home' || page === '' ? 'home' : 'other'
   useSEO(lang ?? 'de', seoPage as 'home' | 'pricing' | 'api' | 'other')
+
+  // Initialize Google Consent Mode v2 once on startup
+  useEffect(() => { initConsentMode() }, [])
 
   // Sync lang with URL param
   useEffect(() => {
@@ -190,7 +194,11 @@ export default function App() {
 
   const handleJobUpdate = useCallback((updated: Job) => {
     setJob(updated)
-    if (updated.files.every((f) => f.status === 'done' || f.status === 'error')) setAppState('done')
+    if (updated.files.every((f) => f.status === 'done' || f.status === 'error')) {
+      setAppState('done')
+      const doneCount = updated.files.filter((f) => f.status === 'done').length
+      trackEvent('job_complete', { file_count: updated.files.length, done_count: doneCount })
+    }
   }, [])
 
   useJobPolling(appState === 'processing' ? (job?.id ?? null) : null, handleJobUpdate)
@@ -215,6 +223,7 @@ export default function App() {
       setJob(await createJob(localFiles.map((lf) => lf.file), setUploadProgress))
       setUploadProgress(null)
       setAppState('processing')
+      trackEvent('remove_background', { method: 'file', file_count: localFiles.length })
     } catch (err: unknown) {
       setUploadProgress(null)
       setAppState('idle')
@@ -253,6 +262,7 @@ export default function App() {
       setLocalFiles([syntheticLocalFile])
       setJob(job)
       setAppState('processing')
+      trackEvent('remove_background', { method: 'url' })
     } catch (err: unknown) {
       setAppState('idle')
       const axiosErr = err as { response?: { status?: number; data?: { error?: string } } }
