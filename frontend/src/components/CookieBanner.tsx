@@ -44,8 +44,8 @@ export function CookieBanner() {
               🍪 Wir verwenden Cookies
             </p>
             <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-              Wir nutzen Google Analytics um zu verstehen, wie Besucher unsere Website verwenden.
-              Die Daten werden anonymisiert erhoben. Mehr Infos in unserer{' '}
+              Mit deiner Zustimmung nutzen wir Google Analytics, um zu verstehen wie Besucher unsere Website verwenden.
+              Bei Ablehnung werden keinerlei Daten erhoben. Mehr Infos in unserer{' '}
               <button
                 onClick={() => navigate(`/${lang}/datenschutz`)}
                 className="text-indigo-600 hover:underline dark:text-indigo-400"

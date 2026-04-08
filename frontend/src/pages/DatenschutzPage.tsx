@@ -66,7 +66,10 @@ export function DatenschutzPage() {
               <li>Traffic source (e.g. search engine, direct)</li>
             </ul>
             <p className="mt-2">
-              Data is collected anonymously and transmitted to Google servers in the US. Google is certified under the EU-US Data Privacy Framework.
+              Data is transmitted to Google servers in the US. Google is certified under the EU-US Data Privacy Framework.
+            </p>
+            <p className="mt-2">
+              We use <strong>Consent Mode v2 (Basic)</strong>: Google Analytics is only loaded after you have given your consent. If you decline, no data whatsoever is sent to Google.
             </p>
             <p className="mt-2">
               Legal basis: Art. 6(1)(a) GDPR (consent).
@@ -181,7 +184,10 @@ export function DatenschutzPage() {
             <li>Herkunft des Besuchs (z. B. Suchmaschine, direkt)</li>
           </ul>
           <p className="mt-2">
-            Die Daten werden anonymisiert erhoben und an Server von Google in den USA übertragen. Google ist unter dem EU-US Data Privacy Framework zertifiziert.
+            Die Daten werden an Server von Google in den USA übertragen. Google ist unter dem EU-US Data Privacy Framework zertifiziert.
+          </p>
+          <p className="mt-2">
+            Wir verwenden <strong>Consent Mode v2 (Basic)</strong>: Google Analytics wird ausschließlich nach deiner ausdrücklichen Zustimmung geladen. Bei Ablehnung werden keinerlei Daten an Google übertragen.
           </p>
           <p className="mt-2">
             Rechtsgrundlage: Art. 6 Abs. 1 lit. a DSGVO (Einwilligung).

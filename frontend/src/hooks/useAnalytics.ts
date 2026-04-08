@@ -12,60 +12,48 @@ export function setConsentStatus(status: 'accepted' | 'rejected') {
   localStorage.setItem('cookie_consent', status)
 }
 
-// ── Consent Mode v2 ───────────────────────────────────────────────────────────
+// ── Consent Mode v2 – Basic Mode ──────────────────────────────────────────────
+//
+// Basic Mode: GA script is NEVER loaded without explicit consent.
+// No cookieless pings, no behavioral modeling — zero data sent to Google
+// until the user accepts. This is the legally safe choice under DSGVO/DSK.
 
-/**
- * Initialize Google Consent Mode v2 and load the GA script.
- * Call once at app startup. Sets all consent types to 'denied' by default.
- * If the user already accepted previously, consent is immediately granted.
- */
-export function initConsentMode() {
+function loadGA() {
+  if (document.getElementById('ga-script')) return
   window.dataLayer = window.dataLayer || []
   function gtag(...args: unknown[]) { window.dataLayer.push(args) }
   window.gtag = gtag
-
-  // Default: all denied (required for DSGVO / Consent Mode v2)
-  gtag('consent', 'default', {
-    analytics_storage:    'denied',
-    ad_storage:           'denied',
-    ad_user_data:         'denied',
-    ad_personalization:   'denied',
-    wait_for_update:      500,
-  })
-
-  // Load GA script — it will respect the consent defaults above
-  if (!document.getElementById('ga-script')) {
-    const script = document.createElement('script')
-    script.id    = 'ga-script'
-    script.async = true
-    script.src   = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`
-    document.head.appendChild(script)
-  }
-
   gtag('js', new Date())
   gtag('config', GA_ID, { send_page_view: false })
+  const script = document.createElement('script')
+  script.id    = 'ga-script'
+  script.async = true
+  script.src   = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`
+  document.head.appendChild(script)
+}
 
-  // Restore previous consent decision
+/**
+ * Call once at app startup.
+ * Only loads GA if the user has previously accepted cookies.
+ * If no decision was made yet or cookies were rejected: nothing happens.
+ */
+export function initConsentMode() {
   if (getConsentStatus() === 'accepted') {
-    grantAnalyticsConsent()
+    loadGA()
   }
 }
 
 /** Called when user clicks "Akzeptieren" in the cookie banner. */
 export function grantAnalyticsConsent() {
-  if (typeof window.gtag === 'function') {
-    window.gtag('consent', 'update', {
-      analytics_storage: 'granted',
-    })
-  }
+  loadGA()
 }
 
 /** Called when user clicks "Ablehnen" or revokes consent. */
 export function denyAnalyticsConsent() {
+  // GA was never loaded — nothing to do.
+  // If the user revokes previously given consent, signal the denial.
   if (typeof window.gtag === 'function') {
-    window.gtag('consent', 'update', {
-      analytics_storage: 'denied',
-    })
+    window.gtag('consent', 'update', { analytics_storage: 'denied' })
   }
 }
 
