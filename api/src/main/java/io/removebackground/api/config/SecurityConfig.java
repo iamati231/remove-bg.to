@@ -52,6 +52,7 @@ public class SecurityConfig {
                     .requestMatchers("/api/v1/user/checkout").permitAll()
                     .requestMatchers("/api/v2/**").permitAll()
                     .requestMatchers("/actuator/health").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/status").permitAll()
                     // Prometheus scrape endpoint — restrict to localhost/internal network in prod
                     // via reverse proxy (Caddy/Nginx), not exposed publicly
                     .requestMatchers("/actuator/prometheus").hasRole("ADMIN");

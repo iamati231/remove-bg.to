@@ -110,6 +110,14 @@ resilience4j:
       worker:
         timeout-duration: 125s              # just above worker's 120 s read timeout
 
+sentry:
+  dsn: ${SENTRY_DSN_BACKEND:}
+  traces-sample-rate: 0.1
+  environment: ${SENTRY_ENVIRONMENT:production}
+  logging:
+    minimum-event-level: error
+    minimum-breadcrumb-level: warn
+
 logging:
   pattern:
     console: "%d{HH:mm:ss} %-5level [%15.15t] %-40.40logger{39} : %msg%n"

@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@sentry/react": "^10.47.0",
     "axios": "^1.7.2",
     "heic2any": "^0.0.4",
     "i18next": "^25.10.5",

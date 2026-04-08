@@ -22,6 +22,7 @@ import { useAuth } from './hooks/useAuth'
 import { useSEO } from './hooks/useSEO'
 import { CookieBanner } from './components/CookieBanner'
 import { DatenschutzPage } from './pages/DatenschutzPage'
+import { StatusPage } from './pages/StatusPage'
 import { initConsentMode, trackEvent } from './hooks/useAnalytics'
 import { createJob, createJobFromUrl, getFileDownloadUrl, getFileInputUrl, deleteJob, createCheckout, cancelSubscription } from './api'
 import { compositeAndExport, getExtension } from './utils/imageUtils'
@@ -307,6 +308,7 @@ export default function App() {
   const isVerifyPage = page === 'verify'
   const isForgotPasswordPage = page === 'forgot-password'
   const isResetPasswordPage = page === 'reset-password'
+  const isStatusPage = page === 'status'
 
   // Display name helpers
   const userInitials = user
@@ -696,6 +698,9 @@ export default function App() {
 
       {/* Datenschutz page */}
       {page === 'datenschutz' && <DatenschutzPage />}
+
+      {/* Status page */}
+      {isStatusPage && <StatusPage />}
 
       {/* Pricing page */}
       {isPricingPage && (
