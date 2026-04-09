@@ -14,7 +14,6 @@ if (sentryDsn) {
     environment: import.meta.env.MODE,
     tracesSampleRate: 0.1,
     sendDefaultPii: true,
-    integrations: [],
   })
 }
 
