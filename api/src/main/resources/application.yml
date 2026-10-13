@@ -44,6 +44,9 @@ management:
       show-details: when_authorized
     prometheus:
       enabled: true
+  health:
+    mail:
+      enabled: false
   metrics:
     tags:
       application: remove-bg-api
