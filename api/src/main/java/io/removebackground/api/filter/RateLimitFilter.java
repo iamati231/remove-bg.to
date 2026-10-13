@@ -5,25 +5,32 @@ import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.util.concurrent.ConcurrentHashMap;
+import java.time.Duration;
 
 /**
- * Limits job creation to 20 requests per IP per hour.
+ * Limits job creation to 20 requests per IP per hour. Redis-backed (same pattern as
+ * {@link io.removebackground.api.service.IpRateLimitService}) so the limit is shared
+ * across all API instances and survives restarts — the previous in-memory
+ * ConcurrentHashMap reset on every deploy and didn't work across replicas.
+ *
+ * <p><b>Fail-open:</b> if Redis is unavailable, requests are allowed through so
+ * legitimate users are never blocked by an infrastructure issue.
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class RateLimitFilter implements Filter {
 
     private final ClientIpService clientIpService;
+    private final StringRedisTemplate redis;
 
     private static final int MAX_REQUESTS = 20;
-    private static final long WINDOW_MS = 60 * 60 * 1000L; // 1 hour
-
-    // Stores a circular buffer of timestamps per IP (size = MAX_REQUESTS)
-    private final ConcurrentHashMap<String, long[]> ipTimestamps = new ConcurrentHashMap<>();
+    private static final Duration WINDOW = Duration.ofHours(1);
 
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
@@ -48,18 +55,21 @@ public class RateLimitFilter implements Filter {
         chain.doFilter(request, response);
     }
 
+    private String key(String ip) {
+        return "ratelimit:jobcreate:" + ip;
+    }
+
     private boolean isAllowed(String ip) {
-        long now = System.currentTimeMillis();
-        long[] slots = ipTimestamps.computeIfAbsent(ip, k -> new long[MAX_REQUESTS]);
-        synchronized (slots) {
-            int count = 0;
-            int oldestIdx = 0;
-            for (int i = 0; i < slots.length; i++) {
-                if (now - slots[i] < WINDOW_MS) count++;
-                if (slots[i] < slots[oldestIdx]) oldestIdx = i;
+        try {
+            String k = key(ip);
+            Long count = redis.opsForValue().increment(k);
+            if (count != null && count == 1L) {
+                // First request in this window — start the 1-hour clock
+                redis.expire(k, WINDOW);
             }
-            if (count >= MAX_REQUESTS) return false;
-            slots[oldestIdx] = now;
+            return count == null || count <= MAX_REQUESTS;
+        } catch (Exception e) {
+            log.warn("Redis unavailable (job rate limit) — failing open: {}", e.getMessage());
             return true;
         }
     }

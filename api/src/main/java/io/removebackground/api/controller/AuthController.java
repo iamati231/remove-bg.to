@@ -173,14 +173,24 @@ public class AuthController {
     }
 
     @PostMapping("/reset-password")
-    public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> body) {
+    public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> body, HttpServletRequest request) {
         String token = body.getOrDefault("token", "");
         String newPassword = body.getOrDefault("password", "");
         if (token.isBlank() || newPassword.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Token und Passwort erforderlich."));
         }
+
+        String ip = clientIpService.resolve(request);
+        if (loginAttemptService.isBlocked(ip)) {
+            return ResponseEntity.status(429).body(Map.of("error", "TOO_MANY_ATTEMPTS"));
+        }
+
         boolean ok = userService.resetPassword(token, newPassword);
-        if (ok) return ResponseEntity.ok(Map.of("success", true));
+        if (ok) {
+            loginAttemptService.clearAttempts(ip);
+            return ResponseEntity.ok(Map.of("success", true));
+        }
+        loginAttemptService.recordFailure(ip);
         return ResponseEntity.badRequest().body(Map.of("error", "Token ungültig oder abgelaufen."));
     }
 
