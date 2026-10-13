@@ -167,20 +167,18 @@ export function LandingContent() {
             {t('landing.stepsTitle')}
           </h2>
         </div>
-        <div className="grid gap-6 sm:grid-cols-3">
+        <div className="grid gap-10 sm:grid-cols-3">
           {steps.map((s, i) => (
-            <div key={i} className="relative flex flex-col items-center rounded-2xl border border-gray-100 bg-white p-6 text-center shadow-sm dark:border-gray-700 dark:bg-gray-800">
+            <div key={i} className="relative flex flex-col items-center text-center">
               {i < 2 && (
-                <div className="absolute right-0 top-10 hidden h-px w-6 translate-x-full bg-gray-200 dark:bg-gray-600 sm:block" />
+                <div className="absolute right-0 top-7 hidden h-px w-10 translate-x-1/2 bg-gray-300 dark:bg-gray-600 sm:block" />
               )}
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-md shadow-indigo-200 dark:shadow-indigo-900/30">
                 {s.icon}
               </div>
-              <div className="mb-1 flex items-center gap-2">
-                <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-bold text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-400">
-                  {t('landing.stepLabel')} {s.num}
-                </span>
-              </div>
+              <span className="mb-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                {t('landing.stepLabel')} {s.num}
+              </span>
               <h3 className="mb-1 text-base font-bold text-gray-900 dark:text-white">{s.title}</h3>
               <p className="text-sm text-gray-500 dark:text-gray-400">{s.desc}</p>
             </div>
@@ -197,7 +195,7 @@ export function LandingContent() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {features.map((f, i) => (
-            <div key={i} className="flex items-start gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+            <div key={i} className="flex items-start gap-4 rounded-2xl border border-gray-100 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
               <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${f.color}`}>
                 {f.icon}
               </div>

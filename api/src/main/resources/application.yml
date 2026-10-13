@@ -50,7 +50,7 @@ management:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:change-this-secret-in-production-min-256-bits-long-key}
+    secret: ${JWT_SECRET}
     expiry-days: 30
     cookie-name: ${JWT_COOKIE_NAME:auth_token}
     cookie-secure: ${JWT_COOKIE_SECURE:false}

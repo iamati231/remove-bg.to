@@ -14,6 +14,19 @@ if (sentryDsn) {
     environment: import.meta.env.MODE,
     tracesSampleRate: 0.1,
     sendDefaultPii: true,
+    // sendDefaultPii attaches IP + request context, which is wanted — but never cookies/auth headers.
+    beforeSend(event) {
+      if (event.request) {
+        delete event.request.cookies
+        if (event.request.headers) {
+          delete event.request.headers['Cookie']
+          delete event.request.headers['cookie']
+          delete event.request.headers['Authorization']
+          delete event.request.headers['authorization']
+        }
+      }
+      return event
+    },
   })
 }
 

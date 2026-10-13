@@ -89,7 +89,7 @@ public class StripeController {
             return ResponseEntity.ok(Map.of("url", session.getUrl()));
         } catch (Exception e) {
             log.error("Stripe checkout error", e);
-            return ResponseEntity.status(500).body(Map.of("error", "Stripe error: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Map.of("error", "Stripe error."));
         }
     }
 
@@ -120,7 +120,7 @@ public class StripeController {
                     ApiKey.Plan newPlan = resolveplan(session, subId);
                     if (newPlan != null) {
                         apiKeyService.upgradePlan(apiKeyToken, newPlan, subId);
-                        log.info("Upgraded key {} to {} via Stripe", apiKeyToken, newPlan);
+                        log.info("Upgraded key {} to {} via Stripe", ApiKeyService.mask(apiKeyToken), newPlan);
                     }
                 } else {
                     // User subscription flow (no clientReferenceId)

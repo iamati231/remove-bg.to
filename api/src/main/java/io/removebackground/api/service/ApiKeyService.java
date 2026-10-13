@@ -82,7 +82,7 @@ public class ApiKeyService {
             key.setPlan(plan);
             key.setStripeSubscriptionId(stripeSubId);
             apiKeyRepository.save(key);
-            log.info("Upgraded key {} to plan {}", token, plan);
+            log.info("Upgraded key {} to plan {}", mask(token), plan);
         });
     }
 
@@ -92,7 +92,7 @@ public class ApiKeyService {
             key.setPlan(ApiKey.Plan.FREE);
             key.setStripeSubscriptionId(null);
             apiKeyRepository.save(key);
-            log.info("Downgraded key {} to FREE (subscription cancelled)", key.getKey());
+            log.info("Downgraded key {} to FREE (subscription cancelled)", mask(key.getKey()));
         });
     }
 
@@ -110,7 +110,7 @@ public class ApiKeyService {
                 key.setPlan(target);
                 key.setStripeSubscriptionId(target == ApiKey.Plan.FREE ? null : stripeSubId);
                 apiKeyRepository.save(key);
-                log.info("Synced API key {} to {} from user plan", key.getKey(), target);
+                log.info("Synced API key {} to {} from user plan", mask(key.getKey()), target);
             }
         });
     }
@@ -128,6 +128,12 @@ public class ApiKeyService {
             case PRO -> ApiKey.Plan.PRO;
             default -> ApiKey.Plan.FREE;
         };
+    }
+
+    /** Masks an API key token for safe logging — keeps only enough prefix to correlate log lines. */
+    public static String mask(String token) {
+        if (token == null) return "null";
+        return token.length() <= 9 ? "***" : token.substring(0, 9) + "…";
     }
 
 }

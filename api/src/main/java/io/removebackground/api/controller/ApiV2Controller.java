@@ -189,7 +189,7 @@ public class ApiV2Controller {
             if ("jpg".equals(fmt)) fmt = "jpeg";
 
             // ── 4. Write temp file & process (worker handles format conversion) ─
-            tmp = Files.createTempFile("api-v2-", "-" + filename);
+            tmp = Files.createTempFile("api-v2-", "-" + sanitize(filename));
             Files.write(tmp, imageBytes);
             byte[] result = workerClient.processImage(tmp, filename, quality, fmt);
 
@@ -213,6 +213,10 @@ public class ApiV2Controller {
     }
 
     // URL fetch now delegated to UrlFetchUtil (shared with JobController)
+
+    private static String sanitize(String name) {
+        return name.replaceAll("[^a-zA-Z0-9._-]", "_");
+    }
 
     private String extractToken(String header) {
         if (header == null) return null;

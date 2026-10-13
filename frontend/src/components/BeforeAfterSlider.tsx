@@ -64,7 +64,7 @@ export function BeforeAfterSlider({ originalSrc, processedSrc, background }: Pro
       <div className="absolute inset-0" style={bgStyle} />
       <img
         src={processedSrc}
-        alt="Ergebnis"
+        alt={t('slider.result')}
         className="absolute inset-0 h-full w-full object-contain"
         draggable={false}
       />
@@ -72,7 +72,7 @@ export function BeforeAfterSlider({ originalSrc, processedSrc, background }: Pro
       {/* Original image — clipped to left portion */}
       <img
         src={originalSrc}
-        alt="Original"
+        alt={t('slider.original')}
         className="absolute inset-0 h-full w-full object-contain"
         style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}
         draggable={false}

@@ -69,6 +69,9 @@ public class User {
 
     private Instant lastLoginAt;
 
+    /** Set on password reset/change — JWTs issued before this instant are rejected. Null = no restriction. */
+    private Instant tokensValidAfter;
+
     @Column(nullable = false, columnDefinition = "integer default 0")
     private boolean locked = false;
 
