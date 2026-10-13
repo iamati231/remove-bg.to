@@ -38,7 +38,13 @@ public class SecurityConfig {
         http
             .csrf(AbstractHttpConfigurer::disable)
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
+            // Caddy is the single source of truth for X-Frame-Options and X-Content-Type-Options
+            // (see Caddyfile) — disable Spring Security's own copies so responses don't carry
+            // two conflicting values for the same header.
+            .headers(headers -> headers
+                .frameOptions(frame -> frame.disable())
+                .contentTypeOptions(contentTypeOptions -> contentTypeOptions.disable())
+            )
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> {
                 auth
