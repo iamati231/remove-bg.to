@@ -68,6 +68,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 return;
             }
 
+            // Reject tokens issued before the last password reset/change (stale on other devices)
+            if (dbUser.getTokensValidAfter() != null
+                    && jwtUtil.extractIssuedAt(token).isBefore(dbUser.getTokensValidAfter())) {
+                chain.doFilter(request, response);
+                return;
+            }
+
             UserDetails userDetails = userService.loadUserByUsername(email);
             var auth = new UsernamePasswordAuthenticationToken(
                     userDetails, null, userDetails.getAuthorities());

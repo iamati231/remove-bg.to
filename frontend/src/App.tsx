@@ -323,14 +323,14 @@ export default function App() {
     : user?.email ?? ''
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-indigo-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-colors">
+    <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-900 transition-colors">
       {/* Header */}
       <header className="sticky top-0 z-[60] border-b border-gray-100 bg-white/80 backdrop-blur-sm dark:bg-gray-900/80 dark:border-gray-700">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
           <button onClick={() => navigate(`/${lang}`)} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
             <img src="/logo-animated.svg" alt="logo" className="h-7 w-7 rounded-lg sm:h-10 sm:w-10 sm:rounded-xl" />
-            <span className="hidden text-lg font-bold text-gray-900 dark:text-white sm:inline">remove-bg.to</span>
-            <span className="text-xs font-bold text-gray-900 dark:text-white sm:hidden">remove-bg.to</span>
+            <span className="hidden font-display text-lg font-bold text-gray-900 dark:text-white sm:inline">remove-bg.to</span>
+            <span className="font-display text-xs font-bold text-gray-900 dark:text-white sm:hidden">remove-bg.to</span>
           </button>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -743,7 +743,10 @@ export default function App() {
       )}
 
       {isMainPage && (
-        <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <main className="relative mx-auto max-w-6xl px-4 py-10 sm:px-6">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-24 -z-10 flex justify-center">
+            <div className="h-72 w-72 rounded-full bg-indigo-400/20 blur-[100px] dark:bg-indigo-500/10 sm:h-96 sm:w-96" />
+          </div>
           <div className="mb-10 text-center">
             <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
               {t('hero.title')}

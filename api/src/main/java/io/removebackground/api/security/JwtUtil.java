@@ -78,6 +78,11 @@ public class JwtUtil {
         return parseClaims(token).getExpiration().toInstant();
     }
 
+    /** Returns the token's issued-at instant (used to reject tokens predating a password reset/change). */
+    public Instant extractIssuedAt(String token) {
+        return parseClaims(token).getIssuedAt().toInstant();
+    }
+
     public boolean isValid(String token) {
         try {
             parseClaims(token);

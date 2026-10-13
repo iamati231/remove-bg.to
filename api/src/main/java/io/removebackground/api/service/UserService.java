@@ -127,6 +127,7 @@ public class UserService implements UserDetailsService {
         }
         validatePasswordStrength(newPassword);
         user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setTokensValidAfter(Instant.now());
         userRepository.save(user);
         log.info("Password changed for {}", email);
     }
@@ -221,6 +222,7 @@ public class UserService implements UserDetailsService {
                     u.setPasswordHash(passwordEncoder.encode(newPassword));
                     u.setResetPasswordToken(null);
                     u.setResetPasswordTokenExpiry(null);
+                    u.setTokensValidAfter(Instant.now());
                     userRepository.save(u);
                     log.info("Password reset successful for {}", u.getEmail());
                     return true;

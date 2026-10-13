@@ -8,7 +8,11 @@ module.exports = {
     resolve(__dirname, 'src/**/*.{js,ts,jsx,tsx}'),
   ],
   theme: {
-    extend: {},
+    extend: {
+      fontFamily: {
+        display: ['"Space Grotesk"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+      },
+    },
   },
   plugins: [],
 }
