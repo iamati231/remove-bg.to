@@ -7,7 +7,7 @@ remove-bg.to {
         X-Content-Type-Options "nosniff"
         Referrer-Policy "strict-origin-when-cross-origin"
         Permissions-Policy "camera=(), microphone=(), geolocation=()"
-        Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://www.googletagmanager.com https://www.google-analytics.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https: wss: https://www.google-analytics.com https://analytics.google.com https://stats.g.doubleclick.net; frame-src https://js.stripe.com https://hooks.stripe.com; worker-src blob:; base-uri 'self'; form-action 'self' https://checkout.stripe.com; frame-ancestors 'none'"
+        Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://www.googletagmanager.com https://www.google-analytics.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https: wss: https://www.google-analytics.com https://analytics.google.com https://stats.g.doubleclick.net; frame-src https://js.stripe.com https://hooks.stripe.com; worker-src blob:; base-uri 'self'; form-action 'self' https://checkout.stripe.com; frame-ancestors 'none'"
     }
 
     # Overwrite (not append) X-Forwarded-For with Caddy's own observed peer address,
