@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Slf4j
 @RestController
@@ -109,19 +110,44 @@ public class JobController {
         }
     }
 
+    /**
+     * Returns the job if it exists and is readable by the caller (anonymous jobs are
+     * readable by anyone — the intentional share-link pattern also used by deleteJob;
+     * owned jobs require the requester to be authenticated as that same owner).
+     */
+    private Optional<ResponseEntity<Void>> checkReadAccess(String jobId, Authentication auth) {
+        Optional<Job> jobOpt = jobService.getJob(jobId);
+        if (jobOpt.isEmpty()) {
+            return Optional.of(ResponseEntity.notFound().build());
+        }
+        String requestingEmail = auth != null ? auth.getName() : null;
+        if (!jobOpt.get().isOwnedBy(requestingEmail)) {
+            return Optional.of(ResponseEntity.status(HttpStatus.FORBIDDEN).build());
+        }
+        return Optional.empty();
+    }
+
     // GET /api/v1/jobs/{jobId}
     @GetMapping("/jobs/{jobId}")
-    public ResponseEntity<?> getJob(@PathVariable String jobId) {
-        return jobService.getJob(jobId)
-                .map(job -> ResponseEntity.ok(toResponse(job)))
-                .orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<?> getJob(@PathVariable String jobId, Authentication auth) {
+        Optional<Job> jobOpt = jobService.getJob(jobId);
+        if (jobOpt.isEmpty()) return ResponseEntity.notFound().build();
+        Job job = jobOpt.get();
+        if (!job.isOwnedBy(auth != null ? auth.getName() : null)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        return ResponseEntity.ok(toResponse(job));
     }
 
     // GET /api/v1/jobs/{jobId}/files/{fileId}
     @GetMapping("/jobs/{jobId}/files/{fileId}")
     public ResponseEntity<byte[]> downloadFile(
             @PathVariable String jobId,
-            @PathVariable String fileId) throws IOException {
+            @PathVariable String fileId,
+            Authentication auth) throws IOException {
+
+        var denied = checkReadAccess(jobId, auth);
+        if (denied.isPresent()) return ResponseEntity.status(denied.get().getStatusCode()).build();
 
         return jobService.getOutputPath(jobId, fileId)
                 .map(path -> {
@@ -143,7 +169,11 @@ public class JobController {
     @GetMapping("/jobs/{jobId}/files/{fileId}/input")
     public ResponseEntity<byte[]> downloadInputFile(
             @PathVariable String jobId,
-            @PathVariable String fileId) {
+            @PathVariable String fileId,
+            Authentication auth) {
+
+        var denied = checkReadAccess(jobId, auth);
+        if (denied.isPresent()) return ResponseEntity.status(denied.get().getStatusCode()).build();
 
         return jobService.getInputPath(jobId, fileId)
                 .map(path -> {
@@ -166,7 +196,10 @@ public class JobController {
     // GET /api/v1/jobs/{jobId}/archive
     @GetMapping("/jobs/{jobId}/archive")
     public ResponseEntity<org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody>
-            downloadArchive(@PathVariable String jobId) {
+            downloadArchive(@PathVariable String jobId, Authentication auth) {
+
+        var denied = checkReadAccess(jobId, auth);
+        if (denied.isPresent()) return ResponseEntity.status(denied.get().getStatusCode()).build();
 
         if (jobService.getZipFiles(jobId).isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -202,6 +235,16 @@ public class JobController {
             return deferred;
         }
         var user = userOpt.get();
+
+        var jobOpt = jobService.getJob(jobId);
+        if (jobOpt.isEmpty()) {
+            deferred.setResult(ResponseEntity.notFound().build());
+            return deferred;
+        }
+        if (!jobOpt.get().isOwnedBy(auth.getName())) {
+            deferred.setResult(ResponseEntity.status(HttpStatus.FORBIDDEN).build());
+            return deferred;
+        }
 
         // Only FREE plan users need HD credit; paid users use the regular endpoint
         if (user.getPlan() != io.removebackground.api.model.User.Plan.FREE) {
