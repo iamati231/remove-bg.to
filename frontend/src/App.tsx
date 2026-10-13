@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18n from 'i18next'
 import { useParams, useNavigate } from 'react-router-dom'
@@ -22,7 +22,9 @@ import { useAuth } from './hooks/useAuth'
 import { useSEO } from './hooks/useSEO'
 import { CookieBanner } from './components/CookieBanner'
 import { DatenschutzPage } from './pages/DatenschutzPage'
+import { NutzungsbedingungenPage } from './pages/NutzungsbedingungenPage'
 import { StatusPage } from './pages/StatusPage'
+import { NotFoundPage } from './pages/NotFoundPage'
 import { initConsentMode, trackEvent } from './hooks/useAnalytics'
 import { createJob, createJobFromUrl, getFileDownloadUrl, getFileInputUrl, deleteJob, createCheckout, cancelSubscription } from './api'
 import { compositeAndExport, getExtension } from './utils/imageUtils'
@@ -127,6 +129,7 @@ export default function App() {
   const [zipLoading, setZipLoading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [outputFormat, setOutputFormat] = useState<OutputFormat>('png')
+  const dropzoneRef = useRef<HTMLDivElement>(null)
 
   const handleSaveEdit = useCallback((fileId: string, dataUrl: string) => {
     setEditedImages((prev) => ({ ...prev, [fileId]: dataUrl }))
@@ -309,6 +312,10 @@ export default function App() {
   const isForgotPasswordPage = page === 'forgot-password'
   const isResetPasswordPage = page === 'reset-password'
   const isStatusPage = page === 'status'
+  const isDatenschutzPage = page === 'datenschutz'
+  const isTermsPage = page === 'nutzungsbedingungen'
+  const isKnownPage = isMainPage || isPricingPage || isApiPage || isAccountPage || isAdminPage
+    || isVerifyPage || isForgotPasswordPage || isResetPasswordPage || isStatusPage || isDatenschutzPage || isTermsPage
 
   // Display name helpers
   const userInitials = user
@@ -323,12 +330,12 @@ export default function App() {
     : user?.email ?? ''
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-900 transition-colors">
+    <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-900 transition-colors pb-20 sm:pb-0">
       {/* Header */}
       <header className="sticky top-0 z-[60] border-b border-gray-100 bg-white/80 backdrop-blur-sm dark:bg-gray-900/80 dark:border-gray-700">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
           <button onClick={() => navigate(`/${lang}`)} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-            <img src="/logo-animated.svg" alt="logo" className="h-7 w-7 rounded-lg sm:h-10 sm:w-10 sm:rounded-xl" />
+            <img src="/logo-animated.svg" alt="remove-bg.to" className="h-7 w-7 rounded-lg sm:h-10 sm:w-10 sm:rounded-xl" />
             <span className="hidden font-display text-lg font-bold text-gray-900 dark:text-white sm:inline">remove-bg.to</span>
             <span className="font-display text-xs font-bold text-gray-900 dark:text-white sm:hidden">remove-bg.to</span>
           </button>
@@ -697,10 +704,16 @@ export default function App() {
       {isApiPage && <ApiPage />}
 
       {/* Datenschutz page */}
-      {page === 'datenschutz' && <DatenschutzPage />}
+      {isDatenschutzPage && <DatenschutzPage />}
+
+      {/* Terms of Service page */}
+      {isTermsPage && <NutzungsbedingungenPage />}
 
       {/* Status page */}
       {isStatusPage && <StatusPage />}
+
+      {/* 404 — unmatched route */}
+      {!isKnownPage && <NotFoundPage lang={lang} />}
 
       {/* Pricing page */}
       {isPricingPage && (
@@ -757,7 +770,7 @@ export default function App() {
           </div>
 
           {appState === 'idle' && (
-            <div className="mb-6">
+            <div ref={dropzoneRef} className="mb-6">
               <DropZone
                 onFiles={handleFiles}
                 currentCount={localFiles.length}
@@ -938,11 +951,26 @@ export default function App() {
             {t('footer.privacy')}
           </button>
           <span>·</span>
+          <button onClick={() => navigate(`/${lang}/nutzungsbedingungen`)} className="hover:text-gray-600 dark:hover:text-gray-300 hover:underline transition-colors">
+            {t('footer.terms')}
+          </button>
+          <span>·</span>
           <a href="mailto:info@remove-bg.to" className="hover:text-gray-600 dark:hover:text-gray-300 hover:underline transition-colors">
             {t('footer.contact')}
           </a>
         </p>
       </footer>
+
+      {isMainPage && appState === 'idle' && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-100 bg-white/95 p-3 backdrop-blur-sm dark:border-gray-700 dark:bg-gray-900/95 sm:hidden" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+          <button
+            onClick={() => dropzoneRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition-colors"
+          >
+            {t('mobileCta.upload')}
+          </button>
+        </div>
+      )}
 
       <CookieBanner />
 
