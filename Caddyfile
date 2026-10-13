@@ -12,3 +12,10 @@ remove-bg.to {
 
     reverse_proxy frontend:3000
 }
+
+# www is not the canonical host — permanently redirect to the apex domain,
+# preserving path and query string. Requires a CNAME for "www" pointing at
+# this host (DNS is managed at Namecheap, not proxied through Cloudflare).
+www.remove-bg.to {
+    redir https://remove-bg.to{uri} permanent
+}
