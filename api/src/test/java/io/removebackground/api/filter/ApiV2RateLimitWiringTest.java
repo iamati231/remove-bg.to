@@ -18,7 +18,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** The limit must sit in front of every route into the public API, on a real servlet container. */
+/** The limits must sit in front of every spelling of their routes, on a real servlet container. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestPropertySource(properties = {
         "management.health.redis.enabled=false",
@@ -45,8 +45,8 @@ class ApiV2RateLimitWiringTest {
         when(redis.opsForValue()).thenReturn(counter);
         when(counter.increment(anyString())).thenReturn(61L);
 
-        // %76 is "v": Spring routes it to the same controller, so it must be limited as well.
-        String[] paths = {"/api/v2/remove-background", "/api/v2/process", "/api/%762/remove-background"};
+        // %76 is "v", %6A is "j": Spring routes both to the same controller, so both must be limited.
+        String[] paths = {"/api/v2/remove-background", "/api/v2/process", "/api/%762/remove-background", "/api/v1/%6Aobs"};
         assertSoftly(softly -> {
             for (String path : paths) {
                 softly.assertThat(statusOf(path)).as(path).isEqualTo(429);
