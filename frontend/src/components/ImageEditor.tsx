@@ -39,7 +39,9 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
   const sourceDataRef = useRef<ImageData | null>(null)
   const undoStack = useRef<ImageData[]>([])
   const redoStack = useRef<ImageData[]>([])
-  const isPainting = useRef(false)
+  // The one pointer (mouse, pen or finger) that is painting or panning; others are ignored.
+  const activePointer = useRef<number | null>(null)
+  const lastPoint = useRef<{ x: number; y: number } | null>(null)
   const panStart = useRef<{ mx: number; my: number; px: number; py: number } | null>(null)
 
   // Load worker result into canvas
@@ -125,29 +127,36 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
     setCanRedo(false)
   }, [])
 
-  const paintAt = useCallback((x: number, y: number) => {
+  // Paints along the line from one pointer position to the next, so fast strokes have no gaps.
+  const paintLine = useCallback((from: { x: number; y: number }, to: { x: number; y: number }) => {
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     if (!ctx) return
     const r = brushSizeRef.current
-    const ox = Math.floor(x) - r
-    const oy = Math.floor(y) - r
-    const size = r * 2 + 1
-    const patch = ctx.getImageData(ox, oy, size, size)
+    const ax = Math.floor(from.x), ay = Math.floor(from.y)
+    const dx = Math.floor(to.x) - ax, dy = Math.floor(to.y) - ay
     const cw = canvas.width
+    const ox = Math.max(Math.min(ax, ax + dx) - r, 0)
+    const oy = Math.max(Math.min(ay, ay + dy) - r, 0)
+    const w = Math.min(Math.max(ax, ax + dx) + r + 1, cw) - ox
+    const h = Math.min(Math.max(ay, ay + dy) + r + 1, canvas.height) - oy
+    if (w <= 0 || h <= 0) return
+    const patch = ctx.getImageData(ox, oy, w, h)
+    const length2 = dx * dx + dy * dy
     const mode = brushModeRef.current
 
     // Restore uses original upload pixels; fall back to worker result if not yet loaded
     const restoreSource = sourceDataRef.current ?? originalDataRef.current
 
-    for (let py = 0; py < size; py++) {
-      for (let px2 = 0; px2 < size; px2++) {
-        if ((px2 - r) ** 2 + (py - r) ** 2 > r * r) continue
+    for (let py = 0; py < h; py++) {
+      for (let px2 = 0; px2 < w; px2++) {
         const gx = ox + px2
         const gy = oy + py
-        if (gx < 0 || gy < 0 || gx >= cw || gy >= canvas.height) continue
-        const i = (py * size + px2) * 4
+        // Distance to the nearest point of the line segment.
+        const along = length2 ? Math.min(Math.max(((gx - ax) * dx + (gy - ay) * dy) / length2, 0), 1) : 0
+        if ((gx - ax - along * dx) ** 2 + (gy - ay - along * dy) ** 2 > r * r) continue
+        const i = (py * w + px2) * 4
         const oi = (gy * cw + gx) * 4
         if (mode === 'erase') {
           patch.data[i + 3] = 0
@@ -163,20 +172,23 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
     ctx.putImageData(patch, ox, oy)
   }, [])
 
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
     e.preventDefault()
+    if (activePointer.current !== null) return // a second finger neither paints nor pans
     if (brushModeRef.current === 'pan' || e.button === 1) {
+      activePointer.current = e.pointerId
       panStart.current = { mx: e.clientX, my: e.clientY, px: panRef.current.x, py: panRef.current.y }
       return
     }
     if (e.button !== 0) return
+    activePointer.current = e.pointerId
     pushUndo()
-    isPainting.current = true
-    const pos = toCanvasCoords(e.clientX, e.clientY)
-    if (pos) paintAt(pos.x, pos.y)
-  }, [pushUndo, toCanvasCoords, paintAt])
+    lastPoint.current = toCanvasCoords(e.clientX, e.clientY)
+    if (lastPoint.current) paintLine(lastPoint.current, lastPoint.current)
+  }, [pushUndo, toCanvasCoords, paintLine])
 
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+  const handlePointerMove = useCallback((e: React.PointerEvent) => {
+    if (e.pointerId !== activePointer.current) return
     if (panStart.current) {
       const dx = e.clientX - panStart.current.mx
       const dy = e.clientY - panStart.current.my
@@ -185,34 +197,42 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
       panRef.current = newPan
       return
     }
-    if (!isPainting.current) return
     const pos = toCanvasCoords(e.clientX, e.clientY)
-    if (pos) paintAt(pos.x, pos.y)
-  }, [toCanvasCoords, paintAt])
+    if (!pos || !lastPoint.current) return
+    paintLine(lastPoint.current, pos)
+    lastPoint.current = pos
+  }, [toCanvasCoords, paintLine])
 
-  const handleMouseUp = useCallback(() => {
+  const handlePointerEnd = useCallback((e: React.PointerEvent) => {
+    if (e.pointerId !== activePointer.current) return
+    activePointer.current = null
     panStart.current = null
-    isPainting.current = false
+    lastPoint.current = null
   }, [])
 
-  const handleWheel = useCallback((e: React.WheelEvent) => {
-    e.preventDefault()
+  // Native listener: React's onWheel is passive and cannot stop the page from scrolling along.
+  useEffect(() => {
     const container = containerRef.current
     if (!container) return
-    const rect = container.getBoundingClientRect()
-    const mx = e.clientX - rect.left
-    const my = e.clientY - rect.top
-    const factor = e.deltaY < 0 ? 1.12 : 0.9
-    const newZoom = Math.min(Math.max(zoomRef.current * factor, 0.05), 20)
-    const scale = newZoom / zoomRef.current
-    const newPan = {
-      x: mx - scale * (mx - panRef.current.x),
-      y: my - scale * (my - panRef.current.y),
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const rect = container.getBoundingClientRect()
+      const mx = e.clientX - rect.left
+      const my = e.clientY - rect.top
+      const factor = e.deltaY < 0 ? 1.12 : 0.9
+      const newZoom = Math.min(Math.max(zoomRef.current * factor, 0.05), 20)
+      const scale = newZoom / zoomRef.current
+      const newPan = {
+        x: mx - scale * (mx - panRef.current.x),
+        y: my - scale * (my - panRef.current.y),
+      }
+      setZoom(newZoom)
+      setPan(newPan)
+      zoomRef.current = newZoom
+      panRef.current = newPan
     }
-    setZoom(newZoom)
-    setPan(newPan)
-    zoomRef.current = newZoom
-    panRef.current = newPan
+    container.addEventListener('wheel', onWheel, { passive: false })
+    return () => container.removeEventListener('wheel', onWheel)
   }, [])
 
   const zoomBy = useCallback((factor: number) => {
@@ -360,7 +380,7 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
       {/* Canvas viewport */}
       <div
         ref={containerRef}
-        className="relative overflow-hidden rounded-xl border border-gray-200 select-none dark:border-gray-600"
+        className="relative touch-none overflow-hidden rounded-xl border border-gray-200 select-none dark:border-gray-600"
         style={{
           height: 'clamp(280px, 50vh, 420px)',
           cursor,
@@ -373,11 +393,11 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
           backgroundSize: '16px 16px',
           backgroundPosition: '0 0,0 8px,8px -8px,-8px 0px',
         }}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
-        onWheel={handleWheel}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+        onPointerLeave={handlePointerEnd}
       >
         {/* Canvas is always mounted so canvasRef is available for the effect */}
         <div
