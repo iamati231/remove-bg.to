@@ -51,8 +51,13 @@ public class SecurityConfig {
                     .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                     .requestMatchers("/api/v1/auth/**").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/jobs").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/jobs/from-url").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/jobs/*").permitAll()
+                    // Guest jobs have no owner: whoever knows the random ID may delete them, as with reading.
+                    // Jobs of an account are protected by the ownership check in the controller.
+                    .requestMatchers(HttpMethod.DELETE, "/api/v1/jobs/*").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/jobs/*/files/*").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/jobs/*/files/*/input").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/jobs/*/archive").permitAll()
                     .requestMatchers("/api/v1/stripe/**").permitAll()
                     .requestMatchers("/api/v1/user/checkout").permitAll()
