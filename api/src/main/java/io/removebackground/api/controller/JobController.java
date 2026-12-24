@@ -271,10 +271,12 @@ public class JobController {
                     deferred.setResult(ResponseEntity.status(429).build());
                     return;
                 }
-                deferred.setResult(ResponseEntity.ok()
+                boolean handedOver = deferred.setResult(ResponseEntity.ok()
                         .contentType(MediaType.IMAGE_PNG)
                         .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"result_hd.png\"")
                         .body(result.get()));
+                // false: the request already ended (timeout or error), so nobody gets this file.
+                if (!handedOver) userService.refundHdCredit(auth.getName());
             } catch (Exception e) {
                 log.error("HD download error for {}/{}", jobId, fileId, e);
                 deferred.setResult(ResponseEntity.status(500).build());

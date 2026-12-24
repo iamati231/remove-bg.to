@@ -6,21 +6,28 @@ import io.removebackground.api.repository.UserRepository;
 import io.removebackground.api.security.JwtUtil;
 import io.removebackground.api.service.JobService;
 import io.removebackground.api.service.WorkerClient;
+import jakarta.servlet.AsyncEvent;
+import jakarta.servlet.AsyncListener;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.mock.web.MockAsyncContext;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
@@ -87,6 +94,34 @@ class HdDownloadTest {
         assertThat(response.getStatus()).isEqualTo(404);
     }
 
+    @Test
+    void aDownloadThatTimedOutKeepsTheCredit() throws Exception {
+        var workerDone = new CountDownLatch(1);
+        when(workerClient.processImage(any(), any(), any())).thenAnswer(call -> {
+            workerDone.await();
+            return HD;
+        });
+        String email = signedUp();
+        // Used last month: only charging and refunding this month's download turns the stamp into null.
+        User user = userRepository.findByEmailIgnoreCase(email).orElseThrow();
+        user.setHdCreditUsedAt(Instant.now().minus(40, ChronoUnit.DAYS));
+        userRepository.save(user);
+        Job job = jobService.createJobFromBytes(new byte[] {1, 2, 3}, "a.png", "free", email);
+        MvcResult started = startHd(email, job.getId(), job.getFiles().get(0).getId());
+
+        // The container gives up (130 s) while the worker is still busy.
+        MockAsyncContext async = (MockAsyncContext) started.getRequest().getAsyncContext();
+        for (AsyncListener listener : async.getListeners()) {
+            listener.onTimeout(new AsyncEvent(async));
+        }
+        workerDone.countDown();
+
+        await().untilAsserted(() -> assertThat(
+                userRepository.findByEmailIgnoreCase(email).orElseThrow().getHdCreditUsedAt()).isNull());
+        MockHttpServletResponse response = mockMvc.perform(asyncDispatch(started)).andReturn().getResponse();
+        assertThat(response.getStatus()).isEqualTo(504);
+    }
+
     private String signedUp() {
         String email = UUID.randomUUID() + "@example.com";
         userRepository.save(new User(email, "unused"));
@@ -95,11 +130,14 @@ class HdDownloadTest {
 
     /** Runs both passes, as a servlet container does, and returns what the client gets. */
     private MockHttpServletResponse postHd(String email, String jobId, String fileId) throws Exception {
-        MvcResult started = mockMvc.perform(post("/api/v1/jobs/{jobId}/files/{fileId}/hd", jobId, fileId)
+        return mockMvc.perform(asyncDispatch(startHd(email, jobId, fileId))).andReturn().getResponse();
+    }
+
+    private MvcResult startHd(String email, String jobId, String fileId) throws Exception {
+        return mockMvc.perform(post("/api/v1/jobs/{jobId}/files/{fileId}/hd", jobId, fileId)
                         .cookie(new Cookie("auth_token", jwtUtil.generate(email))))
                 .andExpect(status().isOk())
                 .andExpect(request().asyncStarted())
                 .andReturn();
-        return mockMvc.perform(asyncDispatch(started)).andReturn().getResponse();
     }
 }
