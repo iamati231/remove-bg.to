@@ -8,12 +8,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.UriUtils;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /**
- * Limits job creation to 20 requests per IP per hour. Redis-backed (same pattern as
+ * Limits POSTs per client IP: job creation to 20 an hour, the public API ({@code /api/v2}) to
+ * 60 a minute, each in its own bucket. Redis-backed (same pattern as
  * {@link io.removebackground.api.service.IpRateLimitService}) so the limit is shared
  * across all API instances and survives restarts — the previous in-memory
  * ConcurrentHashMap reset on every deploy and didn't work across replicas.
@@ -31,6 +34,8 @@ public class RateLimitFilter implements Filter {
 
     private static final int MAX_REQUESTS = 20;
     private static final Duration WINDOW = Duration.ofHours(1);
+    private static final int API_MAX_REQUESTS = 60;
+    private static final Duration API_WINDOW = Duration.ofMinutes(1);
 
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
@@ -39,37 +44,44 @@ public class RateLimitFilter implements Filter {
         HttpServletRequest httpReq = (HttpServletRequest) request;
         HttpServletResponse httpRes = (HttpServletResponse) response;
 
-        if ("POST".equalsIgnoreCase(httpReq.getMethod())
-                && httpReq.getRequestURI().contains("/api/v1/jobs")) {
+        if ("POST".equalsIgnoreCase(httpReq.getMethod())) {
+            // Decoded, as routing decodes too: /api/%762/... reaches the same controller.
+            String path = UriUtils.decode(httpReq.getRequestURI(), StandardCharsets.UTF_8);
 
-            String ip = clientIpService.resolve(httpReq);
-            if (!isAllowed(ip)) {
-                httpRes.setStatus(429);
-                httpRes.setContentType("application/json;charset=UTF-8");
-                httpRes.getWriter().write(
-                        "{\"error\":\"Zu viele Anfragen. Bitte warte eine Stunde und versuche es erneut.\"}");
-                return;
+            if (path.contains("/api/v1/jobs")) {
+                if (!isAllowed("ratelimit:jobcreate:" + clientIpService.resolve(httpReq), MAX_REQUESTS, WINDOW)) {
+                    reject(httpRes, "{\"error\":\"Zu viele Anfragen. Bitte warte eine Stunde und versuche es erneut.\"}");
+                    return;
+                }
+            } else if (path.contains("/api/v2/")) {
+                if (!isAllowed("ratelimit:apiv2:" + clientIpService.resolve(httpReq), API_MAX_REQUESTS, API_WINDOW)) {
+                    httpRes.setHeader("Retry-After", String.valueOf(API_WINDOW.toSeconds()));
+                    reject(httpRes, "{\"error\":\"TOO_MANY_REQUESTS\",\"message\":\"At most "
+                            + API_MAX_REQUESTS + " requests per minute.\"}");
+                    return;
+                }
             }
         }
 
         chain.doFilter(request, response);
     }
 
-    private String key(String ip) {
-        return "ratelimit:jobcreate:" + ip;
+    private void reject(HttpServletResponse response, String json) throws IOException {
+        response.setStatus(429);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write(json);
     }
 
-    private boolean isAllowed(String ip) {
+    private boolean isAllowed(String key, int max, Duration window) {
         try {
-            String k = key(ip);
-            Long count = redis.opsForValue().increment(k);
+            Long count = redis.opsForValue().increment(key);
             if (count != null && count == 1L) {
-                // First request in this window — start the 1-hour clock
-                redis.expire(k, WINDOW);
+                // First request in this window starts the clock
+                redis.expire(key, window);
             }
-            return count == null || count <= MAX_REQUESTS;
+            return count == null || count <= max;
         } catch (Exception e) {
-            log.warn("Redis unavailable (job rate limit) — failing open: {}", e.getMessage());
+            log.warn("Redis unavailable (rate limit) — failing open: {}", e.getMessage());
             return true;
         }
     }

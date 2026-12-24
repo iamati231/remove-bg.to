@@ -13,6 +13,7 @@ import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -117,6 +118,54 @@ class RateLimitFilterTest {
 
         verify(chain).doFilter(request, response);
         verify(response, never()).setStatus(429);
+    }
+
+    /** The public API has its own bucket, so web uploads and API calls cannot lock each other out. */
+    @Test
+    void publicApiHasItsOwnPerMinuteBucket() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(valueOps);
+        when(valueOps.increment(anyString())).thenReturn(1L);
+
+        RateLimitFilter filter = new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis);
+        filter.doFilter(apiCall("203.0.113.10"), mock(HttpServletResponse.class), mock(FilterChain.class));
+
+        verify(valueOps).increment("ratelimit:apiv2:203.0.113.10");
+        verify(redis).expire("ratelimit:apiv2:203.0.113.10", Duration.ofMinutes(1));
+    }
+
+    @Test
+    void publicApiAllowsSixtyCallsAMinuteThenAnswers429WithRetryAfter() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(valueOps);
+        when(valueOps.increment(anyString())).thenReturn(60L, 61L);
+
+        RateLimitFilter filter = new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis);
+        HttpServletRequest request = apiCall("203.0.113.11");
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        PrintWriter body = mock(PrintWriter.class);
+        when(response.getWriter()).thenReturn(body);
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilter(request, response, chain);
+        verify(chain).doFilter(request, response);
+        verify(response, never()).setStatus(429);
+
+        filter.doFilter(request, response, chain);
+        verify(response).setStatus(429);
+        verify(response).setHeader("Retry-After", "60");
+        verify(body).write(contains("TOO_MANY_REQUESTS"));
+        verify(chain, times(1)).doFilter(any(), any());
+    }
+
+    private static HttpServletRequest apiCall(String ip) {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getMethod()).thenReturn("POST");
+        when(request.getRequestURI()).thenReturn("/api/v2/remove-background");
+        when(request.getRemoteAddr()).thenReturn(ip);
+        return request;
     }
 
     @Test

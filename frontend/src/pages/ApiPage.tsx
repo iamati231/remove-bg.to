@@ -772,6 +772,13 @@ export function ApiPage() {
             onCopy={copyToClipboard}
           />
           <CodeBlock
+            id="err-429-rate"
+            label="429 — More than 60 requests per minute (Retry-After: 60)"
+            code={`{ "error": "TOO_MANY_REQUESTS", "message": "At most 60 requests per minute." }`}
+            copiedBlock={copiedBlock}
+            onCopy={copyToClipboard}
+          />
+          <CodeBlock
             id="err-401"
             label="401 — Unauthorized"
             code={`{ "error": "UNAUTHORIZED", "message": "Invalid or missing API key" }`}
