@@ -111,31 +111,22 @@ public class ApiV2Controller {
         ApiKey apiKey = apiKeyService.findByToken(token).orElse(null);
         if (apiKey == null) return unauthorized("Invalid API key.");
 
-        if (!apiKeyService.validateAndConsume(token)) {
-            return ResponseEntity.status(429).body(Map.of(
-                    "error",     "RATE_LIMIT_EXCEEDED",
-                    "plan",      apiKey.getPlan().name(),
-                    "remaining", 0,
-                    "resetAt",   "—",
-                    "upgrade",   "https://remove-bg.to/api"
-            ));
-        }
-
         String quality = apiKey.getPlan() == ApiKey.Plan.FREE ? "free" : "pro";
+        long maxBytes = maxBytesForPlan(apiKey.getPlan());
+        boolean upload = file != null && !file.isEmpty();
 
         // ── 2. Resolve input ──────────────────────────────────────────────────
         Path tmp = null;
-        String filename;
-        byte[] imageBytes;
+        String filename = null;
+        byte[] imageBytes = null;
 
         try {
-            if (file != null && !file.isEmpty()) {
+            if (upload) {
                 // ── File upload path ──
                 String ct = file.getContentType();
                 if (ct == null || !ALLOWED_TYPES.contains(ct)) {
                     return ResponseEntity.badRequest().body(Map.of("error", "Only PNG, JPG and WebP are allowed."));
                 }
-                long maxBytes = maxBytesForPlan(apiKey.getPlan());
                 if (file.getSize() > maxBytes) {
                     return ResponseEntity.badRequest().body(Map.of("error",
                             "File must be at most " + (maxBytes / 1024 / 1024) + " MB (plan: " + apiKey.getPlan() + ")."));
@@ -147,12 +138,35 @@ public class ApiV2Controller {
                 filename = file.getOriginalFilename();
                 if (filename == null || filename.isBlank()) filename = "image.jpg";
 
-            } else if (imageUrl != null && !imageUrl.isBlank()) {
-                // ── URL fetch path ──
-                if (!imageUrl.startsWith("http://") && !imageUrl.startsWith("https://")) {
-                    return ResponseEntity.badRequest().body(Map.of("error", "image_url must start with http:// or https://"));
-                }
-                long maxBytes = maxBytesForPlan(apiKey.getPlan());
+            } else if (imageUrl == null || imageUrl.isBlank()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Provide either 'file' (multipart) or 'image_url'."));
+
+            } else if (!imageUrl.startsWith("http://") && !imageUrl.startsWith("https://")) {
+                return ResponseEntity.badRequest().body(Map.of("error", "image_url must start with http:// or https://"));
+            }
+
+            // ── 3. Validate output format ─────────────────────────────────────
+            String fmt = (outputFormat == null || outputFormat.isBlank()) ? "png"
+                    : outputFormat.toLowerCase().trim();
+            if (!Set.of("png", "jpeg", "jpg", "webp").contains(fmt)) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "error", "output_format must be one of: png, jpeg, webp"));
+            }
+            if ("jpg".equals(fmt)) fmt = "jpeg";
+
+            // Count the call only now, so rejected input stays free. A URL call is counted before
+            // its download, so the quota bounds how often the server fetches for a key.
+            if (!apiKeyService.validateAndConsume(token)) {
+                return ResponseEntity.status(429).body(Map.of(
+                        "error",     "RATE_LIMIT_EXCEEDED",
+                        "plan",      apiKey.getPlan().name(),
+                        "remaining", 0,
+                        "resetAt",   "—",
+                        "upgrade",   "https://remove-bg.to/api"
+                ));
+            }
+
+            if (!upload) {
                 try {
                     imageBytes = UrlFetchUtil.fetch(imageUrl, maxBytes);
                 } catch (SecurityException e) {
@@ -174,19 +188,7 @@ public class ApiV2Controller {
                 String path = parsed.getPath();
                 filename = path.substring(path.lastIndexOf('/') + 1);
                 if (filename.isBlank()) filename = "image.jpg";
-
-            } else {
-                return ResponseEntity.badRequest().body(Map.of("error", "Provide either 'file' (multipart) or 'image_url'."));
             }
-
-            // ── 3. Validate output format ─────────────────────────────────────
-            String fmt = (outputFormat == null || outputFormat.isBlank()) ? "png"
-                    : outputFormat.toLowerCase().trim();
-            if (!Set.of("png", "jpeg", "jpg", "webp").contains(fmt)) {
-                return ResponseEntity.badRequest().body(Map.of(
-                        "error", "output_format must be one of: png, jpeg, webp"));
-            }
-            if ("jpg".equals(fmt)) fmt = "jpeg";
 
             // ── 4. Write temp file & process (worker handles format conversion) ─
             tmp = Files.createTempFile("api-v2-", "-" + sanitize(filename));
