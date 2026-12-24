@@ -304,6 +304,7 @@ export default function App() {
   }
 
   const isMainPage = page === 'home' || page === ''
+  const showMobileBar = isMainPage && appState === 'idle'
   const isPricingPage = page === 'pricing'
   const isApiPage = page === 'api'
   const isAccountPage = page === 'account'
@@ -961,18 +962,20 @@ export default function App() {
         </p>
       </footer>
 
-      {isMainPage && appState === 'idle' && (
+      {showMobileBar && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-100 bg-white/95 p-3 backdrop-blur-sm dark:border-gray-700 dark:bg-gray-900/95 sm:hidden" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
           <button
-            onClick={() => dropzoneRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+            onClick={localFiles.length > 0
+              ? handleSubmit
+              : () => dropzoneRef.current?.querySelector<HTMLInputElement>('input[type="file"]')?.click()}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition-colors"
           >
-            {t('mobileCta.upload')}
+            {localFiles.length > 0 ? t('actions.submit') : t('mobileCta.upload')}
           </button>
         </div>
       )}
 
-      <CookieBanner />
+      <CookieBanner aboveMobileBar={showMobileBar} />
 
       {showAuthModal && (
         <AuthModal
