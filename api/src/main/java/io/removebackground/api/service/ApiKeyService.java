@@ -49,6 +49,15 @@ public class ApiKeyService {
         return apiKeyRepository.findById(token);
     }
 
+    /** Whether the key's owner has quota left, from the same counter as below. Counts nothing. */
+    @Transactional(readOnly = true)
+    public boolean hasQuota(String token) {
+        return apiKeyRepository.findById(token)
+                .flatMap(key -> userRepository.findByEmailIgnoreCase(key.getEmail()))
+                .map(user -> user.monthlyImagesRemaining() > 0)
+                .orElse(false);
+    }
+
     /**
      * Validates the key and increments usage.
      * Uses User.monthlyImageCount as the single source of truth so that
