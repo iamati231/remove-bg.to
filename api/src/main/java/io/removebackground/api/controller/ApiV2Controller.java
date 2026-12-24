@@ -110,12 +110,23 @@ public class ApiV2Controller {
 
         ApiKey apiKey = apiKeyService.findByToken(token).orElse(null);
         if (apiKey == null) return unauthorized("Invalid API key.");
+        // Nothing is read, decoded or downloaded for a key whose quota is used up.
+        if (!apiKeyService.hasQuota(token)) return quotaExhausted(apiKey);
 
         String quality = apiKey.getPlan() == ApiKey.Plan.FREE ? "free" : "pro";
         long maxBytes = maxBytesForPlan(apiKey.getPlan());
         boolean upload = file != null && !file.isEmpty();
 
-        // ── 2. Resolve input ──────────────────────────────────────────────────
+        // ── 2. Validate output format ─────────────────────────────────────
+        String fmt = (outputFormat == null || outputFormat.isBlank()) ? "png"
+                : outputFormat.toLowerCase().trim();
+        if (!Set.of("png", "jpeg", "jpg", "webp").contains(fmt)) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "output_format must be one of: png, jpeg, webp"));
+        }
+        if ("jpg".equals(fmt)) fmt = "jpeg";
+
+        // ── 3. Resolve input ──────────────────────────────────────────────────
         Path tmp = null;
         String filename = null;
         byte[] imageBytes = null;
@@ -145,26 +156,9 @@ public class ApiV2Controller {
                 return ResponseEntity.badRequest().body(Map.of("error", "image_url must start with http:// or https://"));
             }
 
-            // ── 3. Validate output format ─────────────────────────────────────
-            String fmt = (outputFormat == null || outputFormat.isBlank()) ? "png"
-                    : outputFormat.toLowerCase().trim();
-            if (!Set.of("png", "jpeg", "jpg", "webp").contains(fmt)) {
-                return ResponseEntity.badRequest().body(Map.of(
-                        "error", "output_format must be one of: png, jpeg, webp"));
-            }
-            if ("jpg".equals(fmt)) fmt = "jpeg";
-
             // Count the call only now, so rejected input stays free. A URL call is counted before
             // its download, so the quota bounds how often the server fetches for a key.
-            if (!apiKeyService.validateAndConsume(token)) {
-                return ResponseEntity.status(429).body(Map.of(
-                        "error",     "RATE_LIMIT_EXCEEDED",
-                        "plan",      apiKey.getPlan().name(),
-                        "remaining", 0,
-                        "resetAt",   "—",
-                        "upgrade",   "https://remove-bg.to/api"
-                ));
-            }
+            if (!apiKeyService.validateAndConsume(token)) return quotaExhausted(apiKey);
 
             if (!upload) {
                 try {
@@ -225,6 +219,16 @@ public class ApiV2Controller {
         header = header.trim();
         if (header.startsWith("Bearer ")) return header.substring(7).trim();
         return header.isBlank() ? null : header;
+    }
+
+    private ResponseEntity<?> quotaExhausted(ApiKey apiKey) {
+        return ResponseEntity.status(429).body(Map.of(
+                "error",     "RATE_LIMIT_EXCEEDED",
+                "plan",      apiKey.getPlan().name(),
+                "remaining", 0,
+                "resetAt",   "—",
+                "upgrade",   "https://remove-bg.to/api"
+        ));
     }
 
     private ResponseEntity<Map<String, String>> unauthorized(String msg) {

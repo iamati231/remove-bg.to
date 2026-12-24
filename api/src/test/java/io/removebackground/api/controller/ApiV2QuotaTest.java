@@ -1,6 +1,9 @@
 package io.removebackground.api.controller;
 
 import io.removebackground.api.model.ApiKey;
+import io.removebackground.api.model.User;
+import io.removebackground.api.repository.ApiKeyRepository;
+import io.removebackground.api.repository.UserRepository;
 import io.removebackground.api.service.ApiKeyService;
 import io.removebackground.api.service.WorkerClient;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,9 +18,12 @@ import java.io.IOException;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -35,6 +41,7 @@ class ApiV2QuotaTest {
         ApiKey key = new ApiKey(TOKEN, "owner@example.com");
         key.setPlan(ApiKey.Plan.STARTER);
         when(apiKeyService.findByToken(TOKEN)).thenReturn(Optional.of(key));
+        when(apiKeyService.hasQuota(TOKEN)).thenReturn(true);
         when(apiKeyService.validateAndConsume(TOKEN)).thenReturn(true);
     }
 
@@ -70,6 +77,35 @@ class ApiV2QuotaTest {
         assertEquals(429, call(upload(), null, "png"));
 
         verify(workerClient, never()).processImage(any(), any(), any(), any());
+    }
+
+    /** Rejected calls are free, so they must not cost the server a decode either. */
+    @Test
+    void uploadIsNotReadWhenTheCallCannotSucceed() throws IOException {
+        MultipartFile badFormat = spy(upload());
+        assertEquals(400, call(badFormat, null, "bmp"));
+        verify(badFormat, never()).getBytes();
+
+        when(apiKeyService.hasQuota(TOKEN)).thenReturn(false);
+        MultipartFile noQuota = spy(upload());
+        assertEquals(429, call(noQuota, null, "png"));
+        verify(noQuota, never()).getBytes();
+        verify(apiKeyService, never()).validateAndConsume(any());
+    }
+
+    @Test
+    void quotaCheckReadsTheSharedCounterAndCountsNothing() {
+        ApiKeyRepository keys = mock(ApiKeyRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        User user = new User("owner@example.com", "unused");
+        when(keys.findById(TOKEN)).thenReturn(Optional.of(new ApiKey(TOKEN, "owner@example.com")));
+        when(users.findByEmailIgnoreCase("owner@example.com")).thenReturn(Optional.of(user));
+        ApiKeyService service = new ApiKeyService(keys, users);
+
+        assertTrue(service.hasQuota(TOKEN));
+        user.incrementMonthlyImageCount(user.monthlyJobLimit(), "UI");
+        assertFalse(service.hasQuota(TOKEN));
+        verify(users, never()).save(any());
     }
 
     /** Downloads are counted up front, so the quota bounds them. */
