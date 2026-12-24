@@ -93,8 +93,8 @@ public class JobService {
     // Create Job
     // -------------------------------------------------------------------------
 
-    public Job createJob(List<MultipartFile> files, String quality, String ownerEmail) throws IOException {
-        validateFiles(files, quality);
+    public Job createJob(List<MultipartFile> files, String quality, long maxBytes, String ownerEmail) throws IOException {
+        validateFiles(files, quality, maxBytes);
 
         String jobId = UUID.randomUUID().toString();
         Path jobDir = Path.of(storagePath, jobId);
@@ -357,14 +357,6 @@ public class JobService {
     // Helpers
     // -------------------------------------------------------------------------
 
-    private static long maxBytesForQuality(String quality) {
-        return switch (quality == null ? "free" : quality.toLowerCase()) {
-            case "pro"     -> 50L * 1024 * 1024;
-            case "starter" -> 15L * 1024 * 1024;
-            default        ->  5L * 1024 * 1024;
-        };
-    }
-
     private static int maxFilesForQuality(String quality) {
         return switch (quality == null ? "free" : quality.toLowerCase()) {
             case "pro" -> 10;
@@ -372,7 +364,7 @@ public class JobService {
         };
     }
 
-    private void validateFiles(List<MultipartFile> files, String quality) {
+    private void validateFiles(List<MultipartFile> files, String quality, long maxBytes) {
         if (files == null || files.isEmpty()) {
             throw new IllegalArgumentException("AT_LEAST_ONE_FILE_REQUIRED");
         }
@@ -380,7 +372,6 @@ public class JobService {
         if (files.size() > maxFiles) {
             throw new IllegalArgumentException("TOO_MANY_FILES:" + maxFiles);
         }
-        long maxBytes = maxBytesForQuality(quality);
         for (MultipartFile file : files) {
             String ct = file.getContentType();
             if (ct == null || !ALLOWED_CONTENT_TYPES.contains(ct)) {
