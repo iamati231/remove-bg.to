@@ -1,4 +1,15 @@
+import type { CSSProperties } from 'react'
+
 export type OutputFormat = 'png' | 'webp' | 'jpeg'
+
+const IMAGE_BG_PREFIX = 'bg-image:'
+
+/** CSS for a chosen background: a colour, or an image cropped to fill, as in the export. */
+export function backgroundStyle(background: string): CSSProperties {
+  return background.startsWith(IMAGE_BG_PREFIX)
+    ? { backgroundImage: `url("${background.slice(IMAGE_BG_PREFIX.length)}")`, backgroundSize: 'cover', backgroundPosition: 'center' }
+    : { backgroundColor: background }
+}
 
 /** Renders a linear gradient to a PNG data URL (used for gradient background templates). */
 export function renderGradient(colors: string[], angleDeg: number, size = 800): string {
@@ -65,9 +76,13 @@ export async function compositeAndExport(
   const effectiveBg =
     format === 'jpeg' && background === 'transparent' ? '#ffffff' : background
 
-  if (effectiveBg.startsWith('bg-image:')) {
-    const bgImg = await loadImage(effectiveBg.slice('bg-image:'.length))
-    ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height)
+  if (effectiveBg.startsWith(IMAGE_BG_PREFIX)) {
+    const bgImg = await loadImage(effectiveBg.slice(IMAGE_BG_PREFIX.length))
+    // Crop to fill, like background-size: cover in the previews. An SVG without a size fills the canvas.
+    const bw = bgImg.naturalWidth || canvas.width
+    const bh = bgImg.naturalHeight || canvas.height
+    const scale = Math.max(canvas.width / bw, canvas.height / bh)
+    ctx.drawImage(bgImg, (canvas.width - bw * scale) / 2, (canvas.height - bh * scale) / 2, bw * scale, bh * scale)
   } else if (effectiveBg !== 'transparent') {
     ctx.fillStyle = effectiveBg
     ctx.fillRect(0, 0, canvas.width, canvas.height)

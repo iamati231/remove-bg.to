@@ -37,12 +37,12 @@ const resources = {
         urlPlaceholder: 'Bild-URL einfügen…',
         urlSubmit: 'Laden',
       },
-      filePreview: { compare: 'Vergleich', download: 'Laden', quickDownload: 'Direkt laden', hdDownloadTitle: '1× HD-Download (volle Auflösung) – einmal pro Monat kostenlos', hdCreditExhausted: 'HD-Credit bereits verwendet. Verfügbar ab nächstem Monat.', hdDownloadFailed: 'HD-Download fehlgeschlagen.' },
+      filePreview: { compare: 'Vergleich', download: 'Herunterladen', quickDownload: 'Direkt laden', hdDownloadTitle: '1× HD-Download (volle Auflösung) – einmal pro Monat kostenlos', hdCreditExhausted: 'HD-Credit bereits verwendet. Verfügbar ab nächstem Monat.', hdDownloadFailed: 'HD-Download fehlgeschlagen.' },
       modal: {
         tabCompare: 'Vergleich',
         tabEdit: 'Bearbeiten',
         downloading: 'Wird erstellt…',
-        downloadPng: 'PNG herunterladen',
+        download: 'Herunterladen',
       },
       editor: {
         erase: 'Radierer',
@@ -395,7 +395,7 @@ const resources = {
         tabCompare: 'Compare',
         tabEdit: 'Edit',
         downloading: 'Creating…',
-        downloadPng: 'Download PNG',
+        download: 'Download',
       },
       editor: {
         erase: 'Eraser',
@@ -748,7 +748,7 @@ const resources = {
         tabCompare: 'Comparer',
         tabEdit: 'Modifier',
         downloading: 'Création…',
-        downloadPng: 'Télécharger PNG',
+        download: 'Télécharger',
       },
       editor: {
         erase: 'Gomme',
@@ -1076,7 +1076,7 @@ const resources = {
         tabCompare: 'Comparar',
         tabEdit: 'Editar',
         downloading: 'Creando…',
-        downloadPng: 'Descargar PNG',
+        download: 'Descargar',
       },
       editor: {
         erase: 'Borrador',
@@ -1404,7 +1404,7 @@ const resources = {
         tabCompare: 'Karşılaştır',
         tabEdit: 'Düzenle',
         downloading: 'Oluşturuluyor…',
-        downloadPng: 'PNG indir',
+        download: 'İndir',
       },
       editor: {
         erase: 'Silgi',

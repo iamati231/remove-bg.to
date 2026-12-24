@@ -1,5 +1,16 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ResultImage } from './ResultImage'
+
+const CHECKERBOARD: React.CSSProperties = {
+  backgroundImage:
+    'linear-gradient(45deg,#d1d5db 25%,transparent 25%),' +
+    'linear-gradient(-45deg,#d1d5db 25%,transparent 25%),' +
+    'linear-gradient(45deg,transparent 75%,#d1d5db 75%),' +
+    'linear-gradient(-45deg,transparent 75%,#d1d5db 75%)',
+  backgroundSize: '16px 16px',
+  backgroundPosition: '0 0,0 8px,8px -8px,-8px 0px',
+}
 
 interface Props {
   originalSrc: string
@@ -39,19 +50,6 @@ export function BeforeAfterSlider({ originalSrc, processedSrc, background }: Pro
     }
   }, [dragging, updatePos])
 
-  const bgStyle: React.CSSProperties =
-    background === 'transparent'
-      ? {
-          backgroundImage:
-            'linear-gradient(45deg,#d1d5db 25%,transparent 25%),' +
-            'linear-gradient(-45deg,#d1d5db 25%,transparent 25%),' +
-            'linear-gradient(45deg,transparent 75%,#d1d5db 75%),' +
-            'linear-gradient(-45deg,transparent 75%,#d1d5db 75%)',
-          backgroundSize: '16px 16px',
-          backgroundPosition: '0 0,0 8px,8px -8px,-8px 0px',
-        }
-      : { backgroundColor: background }
-
   return (
     <div
       ref={containerRef}
@@ -60,14 +58,9 @@ export function BeforeAfterSlider({ originalSrc, processedSrc, background }: Pro
       onMouseDown={(e) => { setDragging(true); updatePos(e.clientX) }}
       onTouchStart={(e) => { setDragging(true); updatePos(e.touches[0].clientX) }}
     >
-      {/* Processed image with chosen background */}
-      <div className="absolute inset-0" style={bgStyle} />
-      <img
-        src={processedSrc}
-        alt={t('slider.result')}
-        className="absolute inset-0 h-full w-full object-contain"
-        draggable={false}
-      />
+      {/* Processed image with chosen background; the checkerboard marks what stays transparent */}
+      <div className="absolute inset-0" style={CHECKERBOARD} />
+      <ResultImage src={processedSrc} alt={t('slider.result')} background={background} />
 
       {/* Original image — clipped to left portion */}
       <img

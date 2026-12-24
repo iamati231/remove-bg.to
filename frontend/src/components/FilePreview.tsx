@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from './StatusBadge'
 import { ImageModal } from './ImageModal'
+import { ResultImage } from './ResultImage'
 import { getFileDownloadUrl, hdDownloadFile } from '../api'
 import { trackEvent } from '../hooks/useAnalytics'
 import { compositeAndExport, getExtension } from '../utils/imageUtils'
@@ -20,6 +21,13 @@ interface Props {
   outputFormat?: OutputFormat
   hdDownloadAvailable?: boolean
   onHdCreditUsed?: () => void
+}
+
+const CHECKERBOARD: React.CSSProperties = {
+  backgroundImage: 'linear-gradient(45deg,#ccc 25%,transparent 25%),linear-gradient(-45deg,#ccc 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ccc 75%),linear-gradient(-45deg,transparent 75%,#ccc 75%)',
+  backgroundSize: '12px 12px',
+  backgroundPosition: '0 0,0 6px,6px -6px,-6px 0',
+  backgroundColor: '#f0f0f0',
 }
 
 function formatBytes(bytes: number): string {
@@ -48,28 +56,13 @@ export function FilePreview({
 }: Props) {
   const { t } = useTranslation()
   const [modalIndex, setModalIndex] = useState<number | null>(null)
+  const [modalTab, setModalTab] = useState<'compare' | 'edit'>('compare')
   const [downloadingIndex, setDownloadingIndex] = useState<number | null>(null)
   const [hdDownloading, setHdDownloading] = useState<number | null>(null)
 
-  const getThumbnailStyle = (jfId: string): React.CSSProperties => {
-    const bg = backgrounds[jfId] ?? 'transparent'
-    if (bg === 'transparent') {
-      return {
-        backgroundImage: 'linear-gradient(45deg,#ccc 25%,transparent 25%),linear-gradient(-45deg,#ccc 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ccc 75%),linear-gradient(-45deg,transparent 75%,#ccc 75%)',
-        backgroundSize: '12px 12px',
-        backgroundPosition: '0 0,0 6px,6px -6px,-6px 0',
-        backgroundColor: '#f0f0f0',
-      }
-    }
-    if (bg.startsWith('#') || bg.startsWith('rgb') || bg.startsWith('hsl')) {
-      return { backgroundColor: bg }
-    }
-    // Image URL (blob: or data:)
-    return {
-      backgroundImage: `url(${bg})`,
-      backgroundSize: 'cover',
-      backgroundPosition: 'center',
-    }
+  const openModal = (index: number, tab: 'compare' | 'edit') => {
+    setModalTab(tab)
+    setModalIndex(index)
   }
 
   const modalFile = modalIndex !== null ? localFiles[modalIndex] : null
@@ -163,19 +156,19 @@ export function FilePreview({
               {/* Thumbnail */}
               <div
                 className="relative aspect-square overflow-hidden rounded-lg"
-                style={isDone && jf ? getThumbnailStyle(jf.id) : { backgroundColor: '#f3f4f6' }}
+                style={isDone && jf ? CHECKERBOARD : { backgroundColor: '#f3f4f6' }}
               >
                 {/* Show processed result when done, otherwise show original */}
                 {isDone && jobId && jf ? (
                   <button
-                    onClick={() => setModalIndex(i)}
+                    onClick={() => openModal(i, 'compare')}
                     className="absolute inset-0 w-full h-full"
                     title={t('filePreview.compare')}
                   >
-                    <img
+                    <ResultImage
                       src={editedImages[jf.id] ?? getFileDownloadUrl(jobId, jf.id)}
                       alt={lf.file.name}
-                      className="h-full w-full object-contain"
+                      background={backgrounds[jf.id] ?? 'transparent'}
                     />
                     <span className="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity bg-black/20 rounded-lg">
                       <span className="text-xs font-semibold text-white drop-shadow bg-black/40 px-2 py-1 rounded-md">{t('filePreview.compare')}</span>
@@ -216,12 +209,13 @@ export function FilePreview({
 
               {/* Action buttons for done files */}
               {isDone && jobId && jf && (
-                <div className="mt-auto flex gap-1">
+                // Wraps in narrow cards: the pencil then gets its own line.
+                <div className="mt-auto flex flex-wrap gap-1">
                   {/* Quick download button */}
                   <button
                     onClick={() => handleQuickDownload(i, lf, jf)}
                     disabled={isDownloading}
-                    className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-indigo-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="flex flex-[999_1_0%] items-center justify-center gap-1 rounded-lg bg-indigo-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     title={t('filePreview.quickDownload')}
                   >
                     {isDownloading ? (
@@ -234,12 +228,12 @@ export function FilePreview({
                         <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
                       </svg>
                     )}
-                    {t('filePreview.download')}
+                    {t('filePreview.download')} ({getExtension(outputFormat).toUpperCase()})
                   </button>
                   {/* Edit / compare modal button */}
                   <button
-                    onClick={() => setModalIndex(i)}
-                    className="flex items-center justify-center rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-gray-500 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-400"
+                    onClick={() => openModal(i, 'edit')}
+                    className="flex grow items-center justify-center rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-gray-500 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-400"
                     title={t('modal.tabEdit')}
                   >
                     <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -274,7 +268,7 @@ export function FilePreview({
                 <button
                   onClick={() => onRemove(i)}
                   aria-label="Datei entfernen"
-                  className="absolute right-1 top-1 rounded-full bg-white/80 p-0.5 text-gray-500 opacity-0 shadow transition-opacity group-hover:opacity-100 hover:text-red-600 focus:opacity-100 dark:bg-gray-700/80 dark:text-gray-400"
+                  className="absolute right-1 top-1 rounded-full bg-white/80 p-1 text-gray-500 shadow transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 hover:text-red-600 focus:opacity-100 dark:bg-gray-700/80 dark:text-gray-400"
                 >
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -293,6 +287,7 @@ export function FilePreview({
           processedSrc={editedImages[modalJobFile.id] ?? getFileDownloadUrl(jobId, modalJobFile.id)}
           filename={`${basename(modalFile.file.name)}_no-bg`}
           onClose={() => setModalIndex(null)}
+          initialTab={modalTab}
           onSaveEdit={(dataUrl) => onSaveEdit?.(modalJobFile.id, dataUrl)}
           initialBackground={backgrounds[modalJobFile.id]}
           onBackgroundChange={(bg) => onSaveBackground?.(modalJobFile.id, bg)}
