@@ -1,6 +1,7 @@
 package io.removebackground.api.controller;
 
 import io.removebackground.api.model.Job;
+import io.removebackground.api.model.User;
 import io.removebackground.api.service.ClientIpService;
 import io.removebackground.api.service.IpRateLimitService;
 import io.removebackground.api.service.JobService;
@@ -84,14 +85,12 @@ public class JobController {
             // Map plan → worker quality: FREE → "free", STARTER/PRO → "pro"
             // The worker only distinguishes free (compressed 1500px) vs pro (full 6000px).
             // STARTER is a paid plan and should receive full-quality output.
-            String quality = "free";
-            if (auth != null) {
-                quality = userService.findByEmail(auth.getName())
-                        .map(u -> u.getPlan() == io.removebackground.api.model.User.Plan.FREE ? "free" : "pro")
-                        .orElse("free");
-            }
+            // The upload size limit follows the plan, not this quality.
+            User.Plan plan = auth == null ? User.Plan.FREE
+                    : userService.findByEmail(auth.getName()).map(User::getPlan).orElse(User.Plan.FREE);
+            String quality = plan == User.Plan.FREE ? "free" : "pro";
             String ownerEmail = auth != null ? auth.getName() : null;
-            Job job = jobService.createJob(files, quality, ownerEmail);
+            Job job = jobService.createJob(files, quality, plan.maxFileSizeBytes(), ownerEmail);
 
             // Track usage after successful job creation
             if (auth == null) {
