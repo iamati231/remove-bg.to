@@ -110,6 +110,7 @@ public class AuthController {
         map.put("maxFilesPerJob", user.getPlan().maxFilesPerJob());
         map.put("hdDownloadAvailable", user.getPlan() == User.Plan.FREE && user.isHdCreditAvailable());
         map.put("monthlyImagesRemaining", user.monthlyImagesRemaining());
+        map.put("subscriptionCancelAt", user.getSubscriptionCancelAt());
         return map;
     }
 
@@ -132,6 +133,7 @@ public class AuthController {
                     map.put("monthlyApiJobCount", user.getMonthlyApiJobCount());
                     map.put("monthlyUiJobCount", user.getMonthlyUiJobCount());
                     map.put("admin", user.isAdmin());
+                    map.put("subscriptionCancelAt", user.getSubscriptionCancelAt());
                     return ResponseEntity.ok(map);
                 })
                 .orElse(ResponseEntity.notFound().build());

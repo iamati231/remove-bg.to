@@ -161,25 +161,16 @@ public class UserService implements UserDetailsService {
                 .orElse(50);
     }
 
+    /** Stores what the account's subscription grants and mirrors it onto the account's API key. */
     @Transactional
-    public void upgradePlan(String stripeCustomerId, String stripeSubscriptionId, User.Plan plan) {
-        userRepository.findByStripeCustomerId(stripeCustomerId).ifPresent(user -> {
+    public void setSubscription(String email, User.Plan plan, String stripeSubscriptionId, Instant cancelAt) {
+        userRepository.findByEmailIgnoreCase(email).ifPresent(user -> {
             user.setPlan(plan);
             user.setStripeSubscriptionId(stripeSubscriptionId);
+            user.setSubscriptionCancelAt(cancelAt);
             userRepository.save(user);
             apiKeyService.syncPlanForEmail(user.getEmail(), plan, stripeSubscriptionId);
-            log.info("User {} upgraded to plan {}", user.getEmail(), plan);
-        });
-    }
-
-    @Transactional
-    public void downgradePlan(String stripeSubscriptionId) {
-        userRepository.findByStripeSubscriptionId(stripeSubscriptionId).ifPresent(user -> {
-            user.setPlan(User.Plan.FREE);
-            user.setStripeSubscriptionId(null);
-            userRepository.save(user);
-            apiKeyService.syncPlanForEmail(user.getEmail(), User.Plan.FREE, null);
-            log.info("User {} downgraded to FREE", user.getEmail());
+            log.info("User {} is on plan {}", user.getEmail(), plan);
         });
     }
 

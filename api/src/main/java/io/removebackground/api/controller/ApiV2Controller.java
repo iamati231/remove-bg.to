@@ -111,6 +111,9 @@ public class ApiV2Controller {
 
         ApiKey apiKey = apiKeyService.findByToken(token).orElse(null);
         if (apiKey == null) return unauthorized("Invalid API key.");
+        if (apiKeyService.isAccountDisabled(apiKey)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "ACCOUNT_DISABLED"));
+        }
         // Nothing is read, decoded or downloaded for a key whose quota is used up.
         if (!apiKeyService.hasQuota(token)) return quotaExhausted(apiKey);
 

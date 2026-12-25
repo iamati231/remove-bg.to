@@ -49,12 +49,22 @@ public class ApiKeyService {
         return apiKeyRepository.findById(token);
     }
 
+    /** A locked or deleted account takes its API key with it. */
+    @Transactional(readOnly = true)
+    public boolean isAccountDisabled(ApiKey key) {
+        return userRepository.findByEmailIgnoreCase(key.getEmail()).map(ApiKeyService::isDisabled).orElse(false);
+    }
+
+    private static boolean isDisabled(User user) {
+        return user.isLocked() || user.getDeletedAt() != null;
+    }
+
     /** Whether the key's owner has quota left, from the same counter as below. Counts nothing. */
     @Transactional(readOnly = true)
     public boolean hasQuota(String token) {
         return apiKeyRepository.findById(token)
                 .flatMap(key -> userRepository.findByEmailIgnoreCase(key.getEmail()))
-                .map(user -> user.monthlyImagesRemaining() > 0)
+                .map(user -> !isDisabled(user) && user.monthlyImagesRemaining() > 0)
                 .orElse(false);
     }
 
@@ -62,7 +72,7 @@ public class ApiKeyService {
      * Validates the key and increments usage.
      * Uses User.monthlyImageCount as the single source of truth so that
      * REST API calls and web-UI uploads share the same monthly counter.
-     * Returns false if key not found, user not found, or rate limit exceeded.
+     * Returns false if key not found, user not found or disabled, or rate limit exceeded.
      */
     @Transactional
     public boolean validateAndConsume(String token) {
@@ -74,7 +84,7 @@ public class ApiKeyService {
         Optional<User> userOpt = userRepository.findByEmailIgnoreCase(key.getEmail());
         if (userOpt.isEmpty()) return false;
         User user = userOpt.get();
-        if (user.monthlyImagesRemaining() <= 0) return false;
+        if (isDisabled(user) || user.monthlyImagesRemaining() <= 0) return false;
         user.incrementMonthlyImageCount(1, "API");
         userRepository.save(user);
 
@@ -114,7 +124,7 @@ public class ApiKeyService {
     public void syncPlanForEmail(String email, User.Plan userPlan, String stripeSubId) {
         String lower = email.toLowerCase().trim();
         apiKeyRepository.findByEmailIgnoreCase(lower).ifPresent(key -> {
-            ApiKey.Plan target = mapUserPlan(userPlan);
+            ApiKey.Plan target = keyPlan(userPlan);
             if (key.getPlan() != target || (target != ApiKey.Plan.FREE && stripeSubId != null && !stripeSubId.equals(key.getStripeSubscriptionId()))) {
                 key.setPlan(target);
                 key.setStripeSubscriptionId(target == ApiKey.Plan.FREE ? null : stripeSubId);
@@ -127,11 +137,11 @@ public class ApiKeyService {
     private ApiKey.Plan resolvePlanForEmail(String email) {
         return userRepository.findByEmailIgnoreCase(email)
                 .map(User::getPlan)
-                .map(this::mapUserPlan)
+                .map(ApiKeyService::keyPlan)
                 .orElse(ApiKey.Plan.FREE);
     }
 
-    private ApiKey.Plan mapUserPlan(User.Plan plan) {
+    public static ApiKey.Plan keyPlan(User.Plan plan) {
         return switch (plan) {
             case STARTER -> ApiKey.Plan.STARTER;
             case PRO -> ApiKey.Plan.PRO;
