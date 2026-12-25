@@ -88,7 +88,7 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
   const statusColor = (s: number) =>
     s === 200 ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'
     : s >= 400 ? 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300'
-    : 'bg-gray-100 text-gray-700'
+    : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
 
   return (
     <div className="rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden text-sm">
@@ -130,7 +130,7 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
               onClick={() => { setTryOpen(v => !v); setResult(null) }}
               className={`shrink-0 rounded border px-3 py-1 text-xs font-semibold transition-colors ${
                 tryOpen
-                  ? 'border-red-400 text-red-600 hover:bg-red-50 dark:border-red-500 dark:text-red-400'
+                  ? 'border-red-400 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-500 dark:text-red-400 dark:hover:bg-red-900/20'
                   : 'border-gray-400 text-gray-700 hover:bg-gray-100 dark:border-gray-500 dark:text-gray-300 dark:hover:bg-gray-800'
               }`}
             >
@@ -245,7 +245,7 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
                 <div key={p.name} className={`grid grid-cols-[180px_1fr] gap-4 px-4 py-3 ${i > 0 ? 'border-t border-gray-200 dark:border-gray-700' : ''} bg-white dark:bg-gray-800`}>
                   <div>
                     <div className="font-mono text-sm font-semibold text-gray-800 dark:text-gray-200">{p.name}</div>
-                    <div className="font-mono text-xs text-gray-500">string({p.type})</div>
+                    <div className="font-mono text-xs text-gray-500 dark:text-gray-400">string({p.type})</div>
                   </div>
                   <div className="text-xs text-gray-600 dark:text-gray-400 self-center">{p.desc}</div>
                 </div>

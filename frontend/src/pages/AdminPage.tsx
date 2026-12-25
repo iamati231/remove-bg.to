@@ -295,12 +295,12 @@ function DetailPanel({
             </Row>
             <Row label="Stripe Subscription">
               {user.stripeSubscriptionId
-                ? <code className="break-all text-[10px] text-gray-500">{user.stripeSubscriptionId}</code>
+                ? <code className="break-all text-[10px] text-gray-500 dark:text-gray-400">{user.stripeSubscriptionId}</code>
                 : <span className="text-gray-400">—</span>}
             </Row>
             <Row label="Stripe Customer">
               {user.stripeCustomerId
-                ? <code className="break-all text-[10px] text-gray-500">{user.stripeCustomerId}</code>
+                ? <code className="break-all text-[10px] text-gray-500 dark:text-gray-400">{user.stripeCustomerId}</code>
                 : <span className="text-gray-400">—</span>}
             </Row>
           </dl>
