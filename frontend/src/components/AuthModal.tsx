@@ -108,24 +108,24 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
   if (registrationPending) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={onClose}>
-        <div className="w-full max-w-sm rounded-2xl border border-gray-700 bg-gray-900 p-6 shadow-2xl text-center" onClick={e => e.stopPropagation()}>
+        <div className="w-full max-w-sm rounded-2xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900 p-6 shadow-2xl text-center" onClick={e => e.stopPropagation()}>
           <div className="flex justify-center mb-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-indigo-900/40">
-              <svg className="h-7 w-7 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900/40">
+              <svg className="h-7 w-7 text-indigo-600 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
               </svg>
             </div>
           </div>
-          <h2 className="text-lg font-bold text-white mb-2">{t('auth.verificationPending')}</h2>
-          <p className="text-sm text-gray-400 mb-6">{t('auth.verificationPendingDesc')}</p>
+          <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-2">{t('auth.verificationPending')}</h2>
+          <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">{t('auth.verificationPendingDesc')}</p>
 
           {resendDone ? (
-            <p className="text-sm text-green-400 mb-4">{t('auth.resendVerificationDone')}</p>
+            <p className="text-sm text-green-700 dark:text-green-400 mb-4">{t('auth.resendVerificationDone')}</p>
           ) : (
             <button
               onClick={handleResend}
               disabled={resendLoading}
-              className="mb-3 w-full rounded-xl border border-indigo-600 px-4 py-2.5 text-sm font-semibold text-indigo-400 hover:bg-indigo-900/30 disabled:opacity-50 transition-colors"
+              className="mb-3 w-full rounded-xl border border-indigo-600 px-4 py-2.5 text-sm font-semibold text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-900/30 disabled:opacity-50 transition-colors"
             >
               {resendLoading ? '…' : t('auth.resendVerificationBtn')}
             </button>
@@ -133,7 +133,7 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
 
           <button
             onClick={onClose}
-            className="w-full rounded-xl border border-gray-600 px-4 py-2.5 text-sm font-medium text-gray-400 hover:bg-gray-800 transition-colors"
+            className="w-full rounded-xl border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors"
           >
             {t('auth.close')}
           </button>
@@ -144,12 +144,12 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={onClose}>
-      <div className="w-full max-w-sm rounded-2xl border border-gray-700 bg-gray-900 p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div className="w-full max-w-sm rounded-2xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900 p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
         {/* Tabs */}
-        <div className="mb-6 flex rounded-xl border border-gray-700 overflow-hidden text-sm font-semibold">
+        <div className="mb-6 flex rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden text-sm font-semibold">
           {(['login', 'register'] as const).map(t2 => (
             <button key={t2} onClick={() => { setTab(t2); setError('') }}
-              className={`flex-1 py-2.5 transition-colors ${tab === t2 ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-white'}`}>
+              className={`flex-1 py-2.5 transition-colors ${tab === t2 ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'}`}>
               {t2 === 'login' ? t('auth.tabLogin') : t('auth.tabRegister')}
             </button>
           ))}
@@ -163,7 +163,7 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
             value={email}
             onChange={e => setEmail(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleSubmit()}
-            className="w-full rounded-xl border border-gray-600 bg-gray-800 px-4 py-2.5 text-sm text-white placeholder-gray-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            className="w-full rounded-xl border border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800 px-4 py-2.5 text-sm text-gray-900 dark:text-white [@media(pointer:coarse)]:text-base placeholder-gray-500 focus:border-indigo-500 dark:focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
           />
           <div className="relative">
             <input
@@ -173,12 +173,12 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
               value={password}
               onChange={e => setPassword(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleSubmit()}
-              className="w-full rounded-xl border border-gray-600 bg-gray-800 px-4 py-2.5 pr-10 text-sm text-white placeholder-gray-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="w-full rounded-xl border border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800 px-4 py-2.5 pr-10 text-sm text-gray-900 dark:text-white [@media(pointer:coarse)]:text-base placeholder-gray-500 focus:border-indigo-500 dark:focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
             />
             <button
               type="button"
               onClick={() => setShowPassword(v => !v)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-200 transition-colors"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
               tabIndex={-1}
             >
               <EyeIcon visible={showPassword} />
@@ -189,7 +189,7 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
           )}
         </div>
 
-        {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+        {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
 
         <button onClick={handleSubmit} disabled={loading}
           className="mt-4 w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors">
@@ -198,13 +198,13 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
 
         <p className="mt-4 text-center text-xs text-gray-500">
           {tab === 'login' ? t('auth.switchToRegister') : t('auth.switchToLogin')}{' '}
-          <button onClick={() => setTab(tab === 'login' ? 'register' : 'login')} className="text-indigo-400 hover:underline">
+          <button onClick={() => setTab(tab === 'login' ? 'register' : 'login')} className="text-indigo-600 dark:text-indigo-400 hover:underline">
             {tab === 'login' ? t('auth.tabRegister') : t('auth.tabLogin')}
           </button>
         </p>
         {tab === 'login' && onForgotPassword && (
           <p className="mt-2 text-center text-xs">
-            <button onClick={onForgotPassword} className="text-gray-500 hover:text-gray-300 hover:underline transition-colors">
+            <button onClick={onForgotPassword} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 hover:underline transition-colors">
               {t('auth.forgotPassword')}
             </button>
           </p>

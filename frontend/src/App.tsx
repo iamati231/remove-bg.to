@@ -6,6 +6,7 @@ import JSZip from 'jszip'
 import { DropZone } from './components/DropZone'
 import { FilePreview } from './components/FilePreview'
 import { LandingContent } from './components/LandingContent'
+import { MobileMenu } from './components/MobileMenu'
 import { AdminPage } from './pages/AdminPage'
 import { ApiPage } from './pages/ApiPage'
 import { DashboardPage } from './pages/DashboardPage'
@@ -82,6 +83,50 @@ export default function App() {
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const accountRef = useRef<HTMLDivElement>(null)
+
+  // Header menus close on navigation, the browser's back button included
+  useEffect(() => {
+    setMobileMenuOpen(false)
+    setUserMenuOpen(false)
+  }, [lang, rest])
+
+  // ... on Escape, and the account menu on a tap or click beside it (the mobile menu has a backdrop)
+  useEffect(() => {
+    if (!mobileMenuOpen && !userMenuOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      const scope = mobileMenuOpen ? menuButtonRef.current?.closest('header') : accountRef.current
+      const trigger = mobileMenuOpen ? menuButtonRef.current : accountRef.current?.querySelector('button')
+      // Take focus back only from the menu itself, never from elsewhere on the page
+      const refocus = document.activeElement === document.body || scope?.contains(document.activeElement)
+      setMobileMenuOpen(false)
+      setUserMenuOpen(false)
+      if (refocus) trigger?.focus()
+    }
+    // pointerup, not pointerdown: a finger that starts a scroll must not close the menu
+    const handlePointerUp = (e: PointerEvent) => {
+      if (userMenuOpen && !accountRef.current?.contains(e.target as Node)) setUserMenuOpen(false)
+    }
+    // Tabbing out of the header closes the mobile menu, so it never covers the focused element
+    const handleFocusIn = (e: FocusEvent) => {
+      if (mobileMenuOpen && !menuButtonRef.current?.closest('header')?.contains(e.target as Node)) setMobileMenuOpen(false)
+    }
+    // Turning the phone must not leave the menu waiting to reappear
+    const wide = window.matchMedia('(min-width: 768px)')
+    const handleWide = () => { if (wide.matches) setMobileMenuOpen(false) }
+    document.addEventListener('keydown', handleKeyDown)
+    document.addEventListener('pointerup', handlePointerUp)
+    document.addEventListener('focusin', handleFocusIn)
+    wide.addEventListener('change', handleWide)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.removeEventListener('pointerup', handlePointerUp)
+      document.removeEventListener('focusin', handleFocusIn)
+      wide.removeEventListener('change', handleWide)
+    }
+  }, [mobileMenuOpen, userMenuOpen])
 
   const maxFilesPerJob = user?.maxFilesPerJob ?? 1
   const maxSizeMb = user?.maxFileSizeMb ?? 5
@@ -329,21 +374,33 @@ export default function App() {
   const userDisplayName = user?.firstName
     ? `${user.firstName}${user.lastName ? ' ' + user.lastName : ''}`
     : user?.email ?? ''
+  const planLabel = user?.plan === 'PRO' ? t('auth.proPlan') : user?.plan === 'STARTER' ? t('auth.starterPlan') : t('auth.freePlan')
+  const planColors = user?.plan === 'PRO'
+    ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300'
+    : user?.plan === 'STARTER'
+    ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
+    : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
+
+  const openPage = (path: string) => {
+    setMobileMenuOpen(false)
+    navigate(`/${lang}${path}`)
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-900 transition-colors pb-20 sm:pb-0">
       {/* Header */}
-      <header className="sticky top-0 z-[60] border-b border-gray-100 bg-white/80 backdrop-blur-sm dark:bg-gray-900/80 dark:border-gray-700">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-          <button onClick={() => navigate(`/${lang}`)} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-            <img src="/logo-animated.svg" alt="remove-bg.to" className="h-7 w-7 rounded-lg sm:h-10 sm:w-10 sm:rounded-xl" />
-            <span className="hidden font-display text-lg font-bold text-gray-900 dark:text-white sm:inline">remove-bg.to</span>
-            <span className="font-display text-xs font-bold text-gray-900 dark:text-white sm:hidden">remove-bg.to</span>
+      {/* An open menu goes above the cookie banner (z-100), which covers its lower half on small phones */}
+      <header className={`sticky top-0 z-[60] border-b border-gray-100 bg-white/80 backdrop-blur-sm dark:bg-gray-900/80 dark:border-gray-700 ${mobileMenuOpen || userMenuOpen ? 'max-md:z-[110]' : ''} ${mobileMenuOpen ? 'max-md:bg-white max-md:dark:bg-gray-900' : ''}`}>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 md:gap-0 sm:px-6 md:py-4">
+          {/* Phones show the mark alone; its alt text names the button */}
+          <button onClick={() => openPage('')} className="-ml-1 flex h-11 w-11 items-center justify-center gap-2 hover:opacity-80 transition-opacity md:ml-0 md:h-auto md:w-auto md:justify-start">
+            <img src="/logo-animated.svg" alt="remove-bg.to" className="h-9 w-9 rounded-xl md:h-10 md:w-10" />
+            <span className="hidden font-display text-lg font-bold text-gray-900 dark:text-white md:inline">remove-bg.to</span>
           </button>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1 md:gap-3">
             {/* Navigation — desktop */}
-            <nav className="hidden items-center gap-1 sm:flex">
+            <nav className="hidden items-center gap-1 md:flex">
               <button
                 onClick={() => navigate(`/${lang}`)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
@@ -370,51 +427,29 @@ export default function App() {
               </button>
             </nav>
 
-            {/* Hamburger — mobile only */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors sm:hidden"
-              aria-label="Menü"
-            >
-              {mobileMenuOpen ? (
-                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              ) : (
-                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-              )}
-            </button>
-
             {/* Auth section */}
             {!authLoading && (
               user ? (
-                <div className="relative flex items-center gap-2">
+                // Phones: the dropdown hangs from the header, so large text cannot push it off screen
+                <div ref={accountRef} className="relative flex items-center gap-2 max-md:static">
                   {/* User menu trigger */}
                   <button
-                    onClick={() => setUserMenuOpen(!userMenuOpen)}
-                    className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-2 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors"
+                    onClick={() => { setMobileMenuOpen(false); setUserMenuOpen(!userMenuOpen) }}
+                    aria-expanded={userMenuOpen}
+                    className="flex h-11 w-11 items-center justify-center gap-1.5 rounded-full border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors md:h-auto md:w-auto md:justify-start md:rounded-lg md:border md:px-2 md:py-1.5"
                   >
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                      user.plan === 'PRO'
-                        ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300'
-                        : user.plan === 'STARTER'
-                        ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
-                        : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
-                    }`}>
-                      {user.plan === 'PRO' ? t('auth.proPlan') : user.plan === 'STARTER' ? t('auth.starterPlan') : t('auth.freePlan')}
+                    <span className="sr-only md:hidden">{t('nav.account')}: {userDisplayName}</span>
+                    <span className={`hidden rounded-full px-2 py-0.5 text-xs font-semibold md:inline ${planColors}`}>
+                      {planLabel}
                     </span>
-                    {/* Show initials avatar if name is known, else email */}
-                    {user.firstName ? (
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
-                        {userInitials}
-                      </span>
-                    ) : null}
-                    <span className="hidden max-w-[120px] truncate sm:inline">
+                    {/* Phones show only the avatar; wider screens add it when the name is known */}
+                    <span aria-hidden="true" className={`flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white md:h-5 md:w-5 md:text-[10px] ${user.firstName ? '' : 'md:hidden'}`}>
+                      {userInitials}
+                    </span>
+                    <span className="hidden max-w-[120px] truncate md:inline">
                       {user.firstName ? userDisplayName : user.email}
                     </span>
-                    <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <svg className="hidden h-3 w-3 md:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                     </svg>
                   </button>
@@ -422,7 +457,7 @@ export default function App() {
                   {/* Dropdown menu */}
                   {userMenuOpen && (
                     <div
-                      className="absolute right-0 top-full z-50 mt-1 w-52 rounded-xl border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800"
+                      className="absolute right-0 top-full z-50 mt-1 w-52 rounded-xl border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800 max-md:right-2 max-md:w-60 max-md:max-w-[calc(100%-1rem)] max-md:max-h-[calc(100dvh-4.5rem)] max-md:overflow-y-auto"
                       onMouseLeave={() => setUserMenuOpen(false)}
                     >
                       {/* Account info + dashboard link */}
@@ -441,9 +476,10 @@ export default function App() {
                         )}
                         <div className="min-w-0 flex-1">
                           {user.firstName && (
-                            <p className="truncate text-xs font-semibold text-gray-900 dark:text-white">{userDisplayName}</p>
+                            <p className="truncate text-xs max-md:text-sm font-semibold text-gray-900 dark:text-white">{userDisplayName}</p>
                           )}
-                          <p className="truncate text-[10px] text-gray-500 dark:text-gray-400">{user.email}</p>
+                          <p className="truncate text-[10px] max-md:text-xs text-gray-500 dark:text-gray-400">{user.email}</p>
+                          <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold md:hidden ${planColors}`}>{planLabel}</span>
                         </div>
                         <svg className="h-3 w-3 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -458,7 +494,7 @@ export default function App() {
                           const barColor = pct >= 90 ? 'bg-red-500' : pct >= 70 ? 'bg-amber-400' : 'bg-green-500'
                           return (
                             <div className="mt-1.5">
-                              <div className="flex justify-between text-[10px] text-gray-400 mb-0.5">
+                              <div className="flex justify-between text-[10px] text-gray-400 mb-0.5 max-md:text-xs max-md:text-gray-500 max-md:dark:text-gray-400">
                                 <span>{user.monthlyImagesRemaining} / {planLimit} {t('api.remainingLabel').toLowerCase()}</span>
                                 <span>{pct}%</span>
                               </div>
@@ -472,7 +508,7 @@ export default function App() {
                       {/* Change password */}
                       <button
                         onClick={() => { setUserMenuOpen(false); setShowChangePasswordModal(true) }}
-                        className="flex w-full items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
+                        className="flex w-full items-center gap-2 px-3 py-3.5 md:py-2 text-xs max-md:text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
                       >
                         <svg className="h-3.5 w-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -482,7 +518,7 @@ export default function App() {
                       {/* Reset password (fallback) */}
                       <button
                         onClick={() => { setUserMenuOpen(false); navigate(`/${lang}/forgot-password`) }}
-                        className="flex w-full items-center gap-2 px-3 py-2 text-xs text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors"
+                        className="flex w-full items-center gap-2 px-3 py-3.5 md:py-2 text-xs max-md:text-sm text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors"
                       >
                         <svg className="h-3.5 w-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
@@ -493,7 +529,7 @@ export default function App() {
                       {user.admin && (
                         <button
                           onClick={() => { setUserMenuOpen(false); navigate(`/${lang}/admin`) }}
-                          className="flex w-full items-center gap-2 px-3 py-2 text-xs text-purple-700 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20 transition-colors"
+                          className="flex w-full items-center gap-2 px-3 py-3.5 md:py-2 text-xs max-md:text-sm text-purple-700 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20 transition-colors"
                         >
                           <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
@@ -518,7 +554,7 @@ export default function App() {
                             }
                           }}
                           disabled={cancelLoading}
-                          className="flex w-full items-center gap-2 px-3 py-2 text-xs text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
+                          className="flex w-full items-center gap-2 px-3 py-3.5 md:py-2 text-xs max-md:text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
                         >
                           <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
@@ -529,7 +565,7 @@ export default function App() {
                       {/* Logout */}
                       <button
                         onClick={() => { setUserMenuOpen(false); logout() }}
-                        className="flex w-full items-center gap-2 rounded-b-xl border-t border-gray-100 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
+                        className="flex w-full items-center gap-2 rounded-b-xl border-t border-gray-100 px-3 py-3.5 md:py-2 text-xs max-md:text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
                       >
                         <svg className="h-3.5 w-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -541,16 +577,16 @@ export default function App() {
                 </div>
               ) : (
                 <button
-                  onClick={() => { setAuthTab('login'); setShowAuthModal(true) }}
-                  className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-400 dark:hover:bg-indigo-900/30 transition-colors"
+                  onClick={() => { setMobileMenuOpen(false); setAuthTab('login'); setShowAuthModal(true) }}
+                  className="h-11 whitespace-nowrap rounded-xl border border-indigo-200 px-4 text-sm font-semibold text-indigo-600 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-400 dark:hover:bg-indigo-900/30 transition-colors md:h-auto md:whitespace-normal md:rounded-lg md:px-3 md:py-1.5 md:text-xs"
                 >
                   {t('auth.tabLogin')}
                 </button>
               )
             )}
 
-            {/* Language dropdown */}
-            <div className="relative">
+            {/* Language dropdown — phones have it in the menu */}
+            <div className="relative hidden md:block">
               <button
                 onClick={() => setLangOpen(!langOpen)}
                 className="flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors"
@@ -585,10 +621,10 @@ export default function App() {
               )}
             </div>
 
-            {/* Dark mode toggle */}
+            {/* Dark mode toggle — phones have it in the menu */}
             <button
               onClick={() => setDark(!dark)}
-              className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors"
+              className="hidden rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors md:block"
               title={dark ? 'Light mode' : 'Dark mode'}
             >
               {dark ? (
@@ -601,40 +637,42 @@ export default function App() {
                 </svg>
               )}
             </button>
+
+            {/* Menu — mobile only, outermost */}
+            <button
+              ref={menuButtonRef}
+              onClick={() => { setUserMenuOpen(false); setMobileMenuOpen(!mobileMenuOpen) }}
+              className="-mr-2 flex h-11 w-11 items-center justify-center rounded-xl text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800 transition-colors md:hidden"
+              aria-label={t('nav.menu')}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-menu"
+            >
+              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d={mobileMenuOpen ? 'M6 18L18 6M6 6l12 12' : 'M4 6h16M4 12h16M4 18h16'} />
+              </svg>
+            </button>
           </div>
         </div>
+
+        {mobileMenuOpen && (
+          <MobileMenu
+            links={[
+              { label: t('nav.home'), active: isMainPage, onSelect: () => openPage('') },
+              { label: t('nav.pricing'), active: isPricingPage, onSelect: () => openPage('/pricing') },
+              { label: t('nav.api'), active: isApiPage, onSelect: () => openPage('/api') },
+            ]}
+            languages={LANGUAGES}
+            lang={lang}
+            onLanguage={(code) => { setMobileMenuOpen(false); handleLangChange(code) }}
+            dark={dark}
+            onToggleDark={() => setDark(!dark)}
+          />
+        )}
       </header>
 
-      {/* Mobile nav dropdown */}
+      {/* A tap beside the mobile menu closes it */}
       {mobileMenuOpen && (
-        <div className="sticky top-[73px] z-[59] border-b border-gray-100 bg-white/95 backdrop-blur-sm dark:bg-gray-900/95 dark:border-gray-700 sm:hidden">
-          <nav className="mx-auto flex max-w-6xl flex-col px-4 py-2">
-            <button
-              onClick={() => { navigate(`/${lang}`); setMobileMenuOpen(false) }}
-              className={`rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
-                isMainPage ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800'
-              }`}
-            >
-              {t('nav.home')}
-            </button>
-            <button
-              onClick={() => { navigate(`/${lang}/pricing`); setMobileMenuOpen(false) }}
-              className={`rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
-                isPricingPage ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800'
-              }`}
-            >
-              {t('nav.pricing')}
-            </button>
-            <button
-              onClick={() => { navigate(`/${lang}/api`); setMobileMenuOpen(false) }}
-              className={`rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
-                isApiPage ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800'
-              }`}
-            >
-              {t('nav.api')}
-            </button>
-          </nav>
-        </div>
+        <div aria-hidden="true" className="fixed inset-0 z-[105] bg-gray-900/40 dark:bg-black/60 md:hidden" onClick={() => setMobileMenuOpen(false)} />
       )}
 
       <div className="flex-1">
@@ -792,7 +830,7 @@ export default function App() {
                       value={urlInput}
                       onChange={(e) => setUrlInput(e.target.value)}
                       placeholder={t('dropzone.urlPlaceholder')}
-                      className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:placeholder-gray-500"
+                      className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 [@media(pointer:coarse)]:text-base placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:placeholder-gray-500"
                     />
                     <button
                       type="submit"
