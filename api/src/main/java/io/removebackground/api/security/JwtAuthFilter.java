@@ -21,6 +21,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Component
 @RequiredArgsConstructor
@@ -71,9 +73,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 return;
             }
 
-            // Reject tokens issued before the last password reset/change (stale on other devices)
-            if (dbUser.getTokensValidAfter() != null
-                    && jwtUtil.extractIssuedAt(token).isBefore(dbUser.getTokensValidAfter())) {
+            // Reject tokens issued before the last password reset/change (stale on other devices), or
+            // before this account existed: the address may have belonged to a removed one.
+            Instant issuedAt = jwtUtil.extractIssuedAt(token);
+            if (dbUser.getCreatedAt() != null && issuedAt.isBefore(dbUser.getCreatedAt().truncatedTo(ChronoUnit.SECONDS))
+                    || dbUser.getTokensValidAfter() != null && issuedAt.isBefore(dbUser.getTokensValidAfter())) {
                 chain.doFilter(request, response);
                 return;
             }

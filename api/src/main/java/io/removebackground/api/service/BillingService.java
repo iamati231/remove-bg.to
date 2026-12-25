@@ -77,7 +77,7 @@ public class BillingService {
                 .findFirst();
     }
 
-    private Optional<Subscription> retrieveIfKnown(String subscriptionId) throws StripeException {
+    public Optional<Subscription> retrieveIfKnown(String subscriptionId) throws StripeException {
         if (subscriptionId == null || subscriptionId.isBlank()) return Optional.empty();
         try {
             return Optional.of(stripe.retrieve(subscriptionId));
@@ -196,16 +196,33 @@ public class BillingService {
         return updated;
     }
 
-    /**
-     * Stops every subscription of the account at the end of its paid period.
-     * Returns false if there is nothing to cancel.
-     */
-    public boolean cancelAtPeriodEnd(User user) throws StripeException {
+    /** What Stripe holds for this account, by ID: the stored subscription and the customer's others. */
+    public Map<String, Subscription> subscriptionsOf(User user) throws StripeException {
         Map<String, Subscription> subscriptions = new LinkedHashMap<>();
         retrieveIfKnown(user.getStripeSubscriptionId()).ifPresent(s -> subscriptions.put(s.getId(), s));
         if (user.getStripeCustomerId() != null) {
             stripe.listByCustomer(user.getStripeCustomerId()).forEach(s -> subscriptions.putIfAbsent(s.getId(), s));
         }
+        return subscriptions;
+    }
+
+    /**
+     * Sets the account to what Stripe bills right now; without a running subscription that is FREE.
+     * Returns false, and changes nothing, if the price is unknown.
+     */
+    public boolean reconcile(User user) throws StripeException {
+        Subscription subscription = runningSubscription(user).orElse(null);
+        if (subscription != null && planOf(subscription).isEmpty()) return false;
+        store(Optional.of(user), Optional.empty(), subscription);
+        return true;
+    }
+
+    /**
+     * Stops every subscription of the account at the end of its paid period.
+     * Returns false if there is nothing to cancel.
+     */
+    public boolean cancelAtPeriodEnd(User user) throws StripeException {
+        Map<String, Subscription> subscriptions = subscriptionsOf(user);
         if (subscriptions.isEmpty()) return false;
 
         List<Subscription> running = new ArrayList<>();

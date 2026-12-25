@@ -618,6 +618,17 @@ class BillingTest {
                 .andReturn().getResponse();
     }
 
+    @Test
+    void aFailedLookupForTheRecordDoesNotStopAnEvent() throws Exception {
+        User first = account(User.Plan.FREE, null);
+        User second = account(User.Plan.FREE, null);
+        second.setStripeCustomerId(first.getStripeCustomerId());
+        users.save(second);
+
+        assertThat(webhookObject("customer.created",
+                "{\"customer\":\"%s\"}".formatted(first.getStripeCustomerId()))).isEqualTo(200);
+    }
+
     private int webhook(String type, String subscriptionId) throws Exception {
         return webhookObject(type, "{\"id\":\"%s\",\"object\":\"subscription\"}".formatted(subscriptionId));
     }

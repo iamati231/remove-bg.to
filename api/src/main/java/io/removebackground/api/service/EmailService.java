@@ -87,11 +87,14 @@ public class EmailService {
 
     // ── Verification / Welcome email ─────────────────────────────────────────
 
-    /** @param welcome true = first registration (shows welcome section), false = resend only */
-    public void sendVerificationEmail(String toEmail, String token, String lang, boolean welcome) {
+    /**
+     * @param welcome true = first registration (shows welcome section), false = resend only
+     * @return whether the mail server took it; a failure is logged, never thrown
+     */
+    public boolean sendVerificationEmail(String toEmail, String token, String lang, boolean welcome) {
         if (!isEnabled()) {
             log.info("Email verification disabled — skipping for {}", toEmail);
-            return;
+            return false;
         }
         try {
             var message = mailSender.createMimeMessage();
@@ -233,17 +236,19 @@ public class EmailService {
             helper.setText(html, true);
             mailSender.send(message);
             log.info("Verification email sent to {} [lang={}, welcome={}]", toEmail, lang, welcome);
+            return true;
         } catch (Exception e) {
             log.error("Failed to send verification email to {}: {}", toEmail, e.getMessage());
+            return false;
         }
     }
 
     // ── Password reset email ─────────────────────────────────────────────────
 
-    public void sendPasswordResetEmail(String toEmail, String token, String lang) {
+    public boolean sendPasswordResetEmail(String toEmail, String token, String lang) {
         if (!isEnabled()) {
             log.info("Email disabled — skipping password reset for {}", toEmail);
-            return;
+            return false;
         }
         try {
             var message = mailSender.createMimeMessage();
@@ -354,8 +359,10 @@ public class EmailService {
             helper.setText(html, true);
             mailSender.send(message);
             log.info("Password reset email sent to {} [lang={}]", toEmail, lang);
+            return true;
         } catch (Exception e) {
             log.error("Failed to send password reset email to {}: {}", toEmail, e.getMessage());
+            return false;
         }
     }
 }

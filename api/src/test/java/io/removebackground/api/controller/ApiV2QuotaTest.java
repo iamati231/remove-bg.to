@@ -34,7 +34,8 @@ class ApiV2QuotaTest {
 
     private final ApiKeyService apiKeyService = mock(ApiKeyService.class);
     private final WorkerClient workerClient = mock(WorkerClient.class);
-    private final ApiV2Controller controller = new ApiV2Controller(apiKeyService, workerClient);
+    private final ApiV2Controller controller = new ApiV2Controller(apiKeyService, workerClient,
+            mock(io.removebackground.api.admin.ActivityLog.class));
 
     @BeforeEach
     void starterKeyWithQuotaLeft() {

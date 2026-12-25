@@ -1,12 +1,12 @@
 package io.removebackground.api.controller;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
 import com.stripe.net.Webhook;
+import io.removebackground.api.admin.ActivityLog;
 import io.removebackground.api.model.ApiKey;
 import io.removebackground.api.model.User;
 import io.removebackground.api.repository.UserRepository;
@@ -33,6 +33,7 @@ public class StripeController {
     private final StripeGateway stripe;
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
+    private final ActivityLog activityLog;
 
     @Value("${app.stripe.secret-key:}")
     private String secretKey;
@@ -112,20 +113,36 @@ public class StripeController {
             return ResponseEntity.badRequest().body("invalid signature");
         }
 
+        String userId = null;
         try {
-            handle(event);
+            // Only IDs are read from the event, whatever API version the endpoint sends it in;
+            // the state itself is read from Stripe, so a late or repeated event cannot roll it back.
+            JsonNode object = objectMapper.readTree(event.getDataObjectDeserializer().getRawJson());
+            userId = accountOf(object);
+            if (handle(event.getType(), object)) activityLog.add(event.getType(), "ok", userId, null);
         } catch (Exception e) {
             log.error("Stripe webhook {} ({}) failed", event.getType(), event.getId(), e);
+            activityLog.add(event.getType(), "error", userId, null);
             return ResponseEntity.status(500).body("error");
         }
         return ResponseEntity.ok("ok");
     }
 
-    private void handle(Event event) throws StripeException, JsonProcessingException {
-        // Only IDs are read from the event, whatever API version the endpoint sends it in;
-        // the state itself is read from Stripe, so a late or repeated event cannot roll it back.
-        JsonNode object = objectMapper.readTree(event.getDataObjectDeserializer().getRawJson());
-        switch (event.getType()) {
+    /** The account of the event's customer, for the record only: a failed lookup must not stop the event. */
+    private String accountOf(JsonNode object) {
+        String customerId = object.path("customer").textValue();
+        if (customerId == null) return null;
+        try {
+            return userRepository.findByStripeCustomerId(customerId).map(User::getId).orElse(null);
+        } catch (RuntimeException e) {
+            log.warn("No account for the record of customer {}", customerId, e);
+            return null;
+        }
+    }
+
+    /** Returns false for an event this application does not act on. */
+    private boolean handle(String type, JsonNode object) throws StripeException {
+        switch (type) {
             case "checkout.session.completed" -> billingService.completeCheckout(
                     object.path("client_reference_id").textValue(),
                     object.path("customer").textValue(),
@@ -135,7 +152,10 @@ public class StripeController {
                  "customer.subscription.pending_update_applied",
                  "customer.subscription.pending_update_expired" ->
                     billingService.sync(object.path("id").textValue());
-            default -> { }
+            default -> {
+                return false;
+            }
         }
+        return true;
     }
 }

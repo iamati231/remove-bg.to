@@ -33,6 +33,7 @@ public class JobController {
     private final UserService userService;
     private final IpRateLimitService ipRateLimitService;
     private final ClientIpService clientIpService;
+    private final io.removebackground.api.admin.ActivityLog activityLog;
 
     @org.springframework.beans.factory.annotation.Autowired
     @org.springframework.beans.factory.annotation.Qualifier("jobExecutor")
@@ -98,6 +99,7 @@ public class JobController {
             } else {
                 userService.incrementMonthlyImageCount(auth.getName(), files.size(), "UI");
             }
+            activityLog.countImages(auth == null ? "guest" : "web", files.size());
 
             return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(job));
         } catch (IllegalArgumentException e) {
@@ -389,6 +391,7 @@ public class JobController {
             } else {
                 userService.incrementMonthlyImageCount(auth.getName(), 1, "UI");
             }
+            activityLog.countImages(auth == null ? "guest" : "web", 1);
 
             return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(job));
         } catch (IOException e) {

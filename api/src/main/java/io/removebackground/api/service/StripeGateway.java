@@ -41,6 +41,15 @@ public class StripeGateway {
         return result;
     }
 
+    /** Every subscription that Stripe has not cancelled. */
+    public List<Subscription> listAll() throws StripeException {
+        List<Subscription> result = new ArrayList<>();
+        Subscription.list(SubscriptionListParams.builder().setLimit(100L).build())
+                .autoPagingIterable()
+                .forEach(result::add);
+        return result;
+    }
+
     /**
      * Moves the running subscription to another price and bills the difference at once. If the payment
      * fails or needs the customer, Stripe leaves the subscription unchanged with a pending update.

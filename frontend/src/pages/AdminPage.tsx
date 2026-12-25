@@ -1,41 +1,12 @@
 import { useState, useEffect, useMemo } from 'react'
-import { fetchAdminUsers, adminChangePlan, adminSetLocked, adminDeleteUser } from '../api'
-import type { AdminUser } from '../api'
+import { adminApi, errorText } from '../adminApi'
+import type { AdminAccount } from '../adminApi'
 import type { AuthUser } from '../hooks/useAuth'
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-function fmt(ts: string | null): string {
-  if (!ts) return '—'
-  return new Date(ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
-}
-
-function fmtFull(ts: string | null): string {
-  if (!ts) return '—'
-  return new Date(ts).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-}
-
-function planColor(plan: string) {
-  if (plan === 'PRO')     return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300'
-  if (plan === 'STARTER') return 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
-  return 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
-}
-
-function UsageBar({ used, limit }: { used: number; limit: number }) {
-  const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0
-  const color = pct >= 90 ? 'bg-red-500' : pct >= 70 ? 'bg-amber-400' : 'bg-green-500'
-  return (
-    <div className="w-full">
-      <div className="flex justify-between text-[10px] text-gray-400 mb-0.5">
-        <span>{used} / {limit}</span>
-        <span>{pct}%</span>
-      </div>
-      <div className="h-1.5 w-full rounded-full bg-gray-200 dark:bg-gray-700">
-        <div className={`h-1.5 rounded-full transition-all ${color}`} style={{ width: `${pct}%` }} />
-      </div>
-    </div>
-  )
-}
+import { DetailPanel } from '../components/admin/DetailPanel'
+import { FindingsTab } from '../components/admin/FindingsTab'
+import { SystemTab } from '../components/admin/SystemTab'
+import { ActivityTab } from '../components/admin/ActivityTab'
+import { errorBox, fmt, planColor } from '../components/admin/shared'
 
 // ── Stat Card ─────────────────────────────────────────────────────────────────
 
@@ -76,359 +47,71 @@ function SortTh({ label, sk, current, dir, onSort }: {
   )
 }
 
-// ── Detail Panel ──────────────────────────────────────────────────────────────
-
-function DetailPanel({
-  user,
-  onClose,
-  onUpdate,
-  onDelete,
-}: {
-  user: AdminUser
-  onClose: () => void
-  onUpdate: (updated: AdminUser) => void
-  onDelete: (id: string) => void
-}) {
-  const usedTotal = user.monthlyLimit - user.monthlyRemaining
-
-  // Plan change state
-  const [planLoading, setPlanLoading] = useState(false)
-  const [planError, setPlanError] = useState<string | null>(null)
-
-  // Lock state
-  const [lockLoading, setLockLoading] = useState(false)
-  const [lockError, setLockError] = useState<string | null>(null)
-  const [lockReason, setLockReason] = useState(user.lockReason ?? '')
-  const [showLockReason, setShowLockReason] = useState(false)
-
-  // Delete confirmation state
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  const [deleteLoading, setDeleteLoading] = useState(false)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
-
-  async function handlePlanChange(plan: 'FREE' | 'STARTER' | 'PRO') {
-    if (plan === user.plan) return
-    setPlanLoading(true)
-    setPlanError(null)
-    try {
-      const updated = await adminChangePlan(user.id, plan)
-      onUpdate(updated)
-    } catch (e: unknown) {
-      setPlanError(e instanceof Error ? e.message : 'Fehler')
-    } finally {
-      setPlanLoading(false)
-    }
-  }
-
-  async function handleLock(locked: boolean) {
-    setLockLoading(true)
-    setLockError(null)
-    try {
-      const updated = await adminSetLocked(user.id, locked, locked ? lockReason : undefined)
-      onUpdate(updated)
-      setShowLockReason(false)
-    } catch (e: unknown) {
-      setLockError(e instanceof Error ? e.message : 'Fehler')
-    } finally {
-      setLockLoading(false)
-    }
-  }
-
-  async function handleDelete() {
-    setDeleteLoading(true)
-    setDeleteError(null)
-    try {
-      await adminDeleteUser(user.id)
-      onDelete(user.id)
-    } catch (e: unknown) {
-      setDeleteError(e instanceof Error ? e.message : 'Fehler')
-      setDeleteLoading(false)
-    }
-  }
-
-  return (
-    <aside className="w-full lg:w-96 shrink-0 rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800 overflow-hidden flex flex-col">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-2 border-b border-gray-100 dark:border-gray-700 px-4 py-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">
-            {user.firstName && user.lastName ? `${user.firstName} ${user.lastName}` : user.firstName ?? user.email}
-          </p>
-          <p className="truncate text-xs text-gray-500 dark:text-gray-400">{user.email}</p>
-        </div>
-        <button onClick={onClose} className="shrink-0 rounded-lg p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
-          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4 text-sm">
-
-        {/* Deleted banner */}
-        {user.deletedAt && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400">
-            Konto gelöscht am {fmtFull(user.deletedAt)}
-          </div>
-        )}
-
-        {/* Account */}
-        <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400">Account</h3>
-          <dl className="space-y-1.5">
-            <Row label="Plan">
-              <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${planColor(user.plan)}`}>{user.plan}</span>
-              {user.admin && <span className="ml-1 rounded-full bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">ADMIN</span>}
-              {user.locked && <span className="ml-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-900/40 dark:text-red-300">GESPERRT</span>}
-            </Row>
-            {user.lockReason && (
-              <Row label="Sperrgrund"><span className="text-xs text-red-500">{user.lockReason}</span></Row>
-            )}
-            <Row label="E-Mail verifiziert">
-              {user.emailVerified
-                ? <span className="text-green-600 dark:text-green-400">✓ Ja</span>
-                : <span className="text-red-500">✗ Nein</span>}
-            </Row>
-            <Row label="Registriert">{fmtFull(user.registeredAt)}</Row>
-            <Row label="Letzter Login">{fmtFull(user.lastLoginAt)}</Row>
-          </dl>
-        </section>
-
-        {/* ── Plan ändern ─────────────────────────────────────────────────── */}
-        {!user.deletedAt && (
-          <section>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400">Plan ändern</h3>
-            <div className="flex gap-1.5">
-              {(['FREE', 'STARTER', 'PRO'] as const).map(p => (
-                <button
-                  key={p}
-                  disabled={planLoading || user.plan === p}
-                  onClick={() => handlePlanChange(p)}
-                  className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition-colors disabled:opacity-50
-                    ${user.plan === p
-                      ? 'bg-indigo-600 text-white cursor-default'
-                      : 'border border-gray-300 text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700'}`}
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
-            {planError && <p className="mt-1 text-xs text-red-500">{planError}</p>}
-          </section>
-        )}
-
-        {/* ── Account sperren / entsperren ────────────────────────────────── */}
-        {!user.deletedAt && (
-          <section>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400">Account sperren</h3>
-            {user.locked ? (
-              <button
-                disabled={lockLoading}
-                onClick={() => handleLock(false)}
-                className="w-full rounded-lg border border-green-300 py-1.5 text-xs font-semibold text-green-700 hover:bg-green-50 disabled:opacity-50 dark:border-green-700 dark:text-green-400 dark:hover:bg-green-900/20 transition-colors"
-              >
-                {lockLoading ? '…' : 'Entsperren'}
-              </button>
-            ) : (
-              <>
-                {showLockReason ? (
-                  <div className="space-y-2">
-                    <input
-                      type="text"
-                      placeholder="Sperrgrund (optional)"
-                      value={lockReason}
-                      onChange={e => setLockReason(e.target.value)}
-                      className="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 focus:outline-none focus:border-indigo-400"
-                    />
-                    <div className="flex gap-2">
-                      <button
-                        disabled={lockLoading}
-                        onClick={() => handleLock(true)}
-                        className="flex-1 rounded-lg bg-red-600 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
-                      >
-                        {lockLoading ? '…' : 'Sperren'}
-                      </button>
-                      <button
-                        onClick={() => setShowLockReason(false)}
-                        className="flex-1 rounded-lg border border-gray-300 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
-                      >
-                        Abbrechen
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => setShowLockReason(true)}
-                    className="w-full rounded-lg border border-red-300 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
-                  >
-                    Sperren…
-                  </button>
-                )}
-              </>
-            )}
-            {lockError && <p className="mt-1 text-xs text-red-500">{lockError}</p>}
-          </section>
-        )}
-
-        {/* Usage */}
-        <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400">Nutzung (aktueller Monat)</h3>
-          <div className="mb-2">
-            <UsageBar used={usedTotal} limit={user.monthlyLimit} />
-          </div>
-          <dl className="space-y-1.5">
-            <Row label="Gesamt">{usedTotal} von {user.monthlyLimit}</Row>
-            <Row label="Verbleibend">{user.monthlyRemaining}</Row>
-            <Row label="davon REST API">{user.monthlyUsageApi}</Row>
-            <Row label="davon Web-App">{user.monthlyUsageUi}</Row>
-          </dl>
-        </section>
-
-        {/* Payment */}
-        <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400">Zahlung / Abo</h3>
-          <dl className="space-y-1.5">
-            <Row label="Status">
-              {user.stripeSubscriptionId
-                ? <span className="text-green-600 dark:text-green-400">Aktiv</span>
-                : <span className="text-gray-400">Kein Abo</span>}
-            </Row>
-            <Row label="Stripe Subscription">
-              {user.stripeSubscriptionId
-                ? <code className="break-all text-[10px] text-gray-500 dark:text-gray-400">{user.stripeSubscriptionId}</code>
-                : <span className="text-gray-400">—</span>}
-            </Row>
-            <Row label="Stripe Customer">
-              {user.stripeCustomerId
-                ? <code className="break-all text-[10px] text-gray-500 dark:text-gray-400">{user.stripeCustomerId}</code>
-                : <span className="text-gray-400">—</span>}
-            </Row>
-          </dl>
-        </section>
-
-        {/* API Key */}
-        {user.apiKeyToken && (
-          <section>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400">API-Key</h3>
-            <dl className="space-y-1.5">
-              <Row label="Plan">
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${planColor(user.apiKeyPlan ?? '')}`}>{user.apiKeyPlan ?? '—'}</span>
-              </Row>
-              <Row label="Nutzung">{user.apiKeyMonthlyUsage} / {user.apiKeyMonthlyLimit}</Row>
-              <Row label="Verbleibend">{user.apiKeyRemaining}</Row>
-              <Row label="Reset-Monat">{user.apiKeyResetMonth}</Row>
-              <Row label="Token">
-                <code className="break-all text-[10px] text-gray-400 select-all">{user.apiKeyToken}</code>
-              </Row>
-            </dl>
-          </section>
-        )}
-
-        {/* ── Account löschen ─────────────────────────────────────────────── */}
-        {!user.deletedAt && (
-          <section className="pt-2 border-t border-gray-100 dark:border-gray-700">
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400">Konto löschen</h3>
-            {confirmDelete ? (
-              <div className="space-y-2">
-                <p className="text-xs text-red-600 dark:text-red-400">
-                  Wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden (Soft-Delete).
-                </p>
-                <div className="flex gap-2">
-                  <button
-                    disabled={deleteLoading}
-                    onClick={handleDelete}
-                    className="flex-1 rounded-lg bg-red-600 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
-                  >
-                    {deleteLoading ? '…' : 'Ja, löschen'}
-                  </button>
-                  <button
-                    onClick={() => setConfirmDelete(false)}
-                    className="flex-1 rounded-lg border border-gray-300 py-1.5 text-xs text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
-                  >
-                    Abbrechen
-                  </button>
-                </div>
-                {deleteError && <p className="text-xs text-red-500">{deleteError}</p>}
-              </div>
-            ) : (
-              <button
-                onClick={() => setConfirmDelete(true)}
-                className="w-full rounded-lg border border-red-200 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
-              >
-                Konto löschen…
-              </button>
-            )}
-          </section>
-        )}
-      </div>
-    </aside>
-  )
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-2">
-      <dt className="shrink-0 text-xs text-gray-500 dark:text-gray-400">{label}</dt>
-      <dd className="text-right text-xs font-medium text-gray-800 dark:text-gray-200">{children}</dd>
-    </div>
-  )
-}
-
 // ── Main Component ────────────────────────────────────────────────────────────
 
 interface Props {
   user: AuthUser | null
 }
 
+const TABS = [
+  ['accounts', 'Konten'],
+  ['findings', 'Auffälligkeiten'],
+  ['system', 'Betrieb'],
+  ['activity', 'Protokoll'],
+] as const
+
 export function AdminPage({ user }: Props) {
-  const [users, setUsers]       = useState<AdminUser[]>([])
+  const [users, setUsers]       = useState<AdminAccount[]>([])
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState<string | null>(null)
-  const [selected, setSelected] = useState<AdminUser | null>(null)
+  const [selected, setSelected] = useState<AdminAccount | null>(null)
+  const [tab, setTab]           = useState<(typeof TABS)[number][0]>('accounts')
   const [search, setSearch]     = useState('')
   const [planFilter, setPlanFilter] = useState<'ALL' | 'FREE' | 'STARTER' | 'PRO'>('ALL')
   const [sortKey, setSortKey]   = useState<SortKey>('registeredAt')
   const [sortDir, setSortDir]   = useState<'asc' | 'desc'>('desc')
+  // While an action runs, its account stays open: a failure would otherwise be shown nowhere.
+  const [busy, setBusy]         = useState(false)
 
+  // Read again with every change of tab: accounts register and subscribe while the panel is open.
   useEffect(() => {
     if (!user?.admin) return
-    setLoading(true)
-    fetchAdminUsers()
-      .then(setUsers)
-      .catch(e => setError(e.message))
+    adminApi.users()
+      .then(list => { setUsers(list); setError(null) })
+      .catch(e => setError(errorText(e)))
       .finally(() => setLoading(false))
-  }, [user?.admin])
+  }, [user?.admin, tab])
 
-  function handleUserUpdate(updated: AdminUser) {
+  function handleUserUpdate(updated: AdminAccount) {
     setUsers(prev => prev.map(u => u.id === updated.id ? updated : u))
-    setSelected(updated)
+    setSelected(prev => prev?.id === updated.id ? updated : prev)
   }
 
-  function handleUserDelete(id: string) {
-    setUsers(prev => prev.map(u => u.id === id ? { ...u, deletedAt: new Date().toISOString() } : u))
-    setSelected(prev => prev?.id === id ? { ...prev, deletedAt: new Date().toISOString() } : prev)
+  function handleUserRemoved(id: string) {
+    setUsers(prev => prev.filter(u => u.id !== id))
+    setSelected(prev => prev?.id === id ? null : prev)
   }
 
-  // Access guard (secondary — primary is backend ROLE_ADMIN)
-  if (!user?.admin) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-24 text-center">
-        <p className="text-2xl font-bold text-gray-800 dark:text-white">Zugriff verweigert</p>
-        <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">Dieses Panel ist nur für Administratoren zugänglich.</p>
-      </div>
-    )
+  function openAccount(id: string) {
+    const account = users.find(u => u.id === id)
+    if (!account) return
+    setSelected(account)
+    setTab('accounts')
   }
 
-  // Stats
-  const stats = useMemo(() => ({
-    total:    users.length,
-    free:     users.filter(u => u.plan === 'FREE').length,
-    starter:  users.filter(u => u.plan === 'STARTER').length,
-    pro:      users.filter(u => u.plan === 'PRO').length,
-    usage:    users.reduce((s, u) => s + u.monthlyUsageTotal, 0),
-    withSub:  users.filter(u => u.stripeSubscriptionId).length,
-    nearLimit: users.filter(u => u.monthlyLimit > 0 && (u.monthlyUsageTotal / u.monthlyLimit) >= 0.9).length,
-  }), [users])
+  // Stats: deleted accounts are not customers any more
+  const stats = useMemo(() => {
+    const active = users.filter(u => !u.deletedAt)
+    return {
+      total:     active.length,
+      free:      active.filter(u => u.plan === 'FREE').length,
+      starter:   active.filter(u => u.plan === 'STARTER').length,
+      pro:       active.filter(u => u.plan === 'PRO').length,
+      usage:     active.reduce((s, u) => s + u.monthlyUsageTotal, 0),
+      withSub:   active.filter(u => u.stripeSubscriptionId || u.apiKeySubscriptionId).length,
+      nearLimit: active.filter(u => u.monthlyLimit > 0 && (u.monthlyUsageTotal / u.monthlyLimit) >= 0.9).length,
+    }
+  }, [users])
 
   // Filter + sort
   const filtered = useMemo(() => {
@@ -462,6 +145,16 @@ export function AdminPage({ user }: Props) {
     else { setSortKey(k); setSortDir('desc') }
   }
 
+  // Access guard (secondary — primary is backend ROLE_ADMIN). After the hooks, so their order never changes.
+  if (!user?.admin) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-24 text-center">
+        <p className="text-2xl font-bold text-gray-800 dark:text-white">Zugriff verweigert</p>
+        <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">Dieses Panel ist nur für Administratoren zugänglich.</p>
+      </div>
+    )
+  }
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
 
@@ -471,6 +164,29 @@ export function AdminPage({ user }: Props) {
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Benutzerverwaltung und Systemübersicht</p>
       </div>
 
+      <nav aria-label="Bereiche" className="mb-6 flex flex-wrap gap-1 border-b border-gray-200 dark:border-gray-700">
+        {TABS.map(([key, label]) => (
+          <button
+            key={key}
+            aria-current={tab === key ? 'page' : undefined}
+            disabled={busy}
+            onClick={() => setTab(key)}
+            className={`-mb-px border-b-2 px-2 py-2 text-sm font-medium sm:px-3 transition-colors disabled:cursor-wait ${tab === key
+              ? 'border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-300'
+              : 'border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {error && <div className={`mb-4 ${errorBox}`}>Fehler beim Laden: {error}</div>}
+
+      {tab === 'findings' && <FindingsTab onOpen={openAccount} />}
+      {tab === 'system' && <SystemTab />}
+      {tab === 'activity' && <ActivityTab emailOf={id => users.find(u => u.id === id)?.email ?? (loading ? '…' : null)} onOpen={openAccount} />}
+
+      {tab === 'accounts' && (<>
       {/* Stats row */}
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         <StatCard label="Nutzer gesamt"    value={stats.total} />
@@ -518,15 +234,8 @@ export function AdminPage({ user }: Props) {
         <span className="ml-auto text-xs text-gray-400">{filtered.length} Nutzer</span>
       </div>
 
-      {/* Error */}
-      {error && (
-        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:border-red-800 dark:text-red-300">
-          Fehler beim Laden: {error}
-        </div>
-      )}
-
       {/* Main area: table + detail panel */}
-      <div className="flex gap-4 items-start">
+      <div className="flex flex-col items-stretch gap-4 lg:flex-row lg:items-start">
 
         {/* Table */}
         <div className="min-w-0 flex-1 overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
@@ -568,15 +277,15 @@ export function AdminPage({ user }: Props) {
                   return (
                     <tr
                       key={u.id}
-                      onClick={() => setSelected(isSelected ? null : u)}
-                      className={`cursor-pointer border-b border-gray-100 dark:border-gray-700/50 transition-colors last:border-0
+                      onClick={() => { if (!busy) setSelected(isSelected ? null : u) }}
+                      className={`${busy ? 'cursor-wait' : 'cursor-pointer'} border-b border-gray-100 dark:border-gray-700/50 transition-colors last:border-0
                         ${isSelected
                           ? 'bg-indigo-50 dark:bg-indigo-900/20'
                           : 'hover:bg-gray-50 dark:hover:bg-gray-700/30'}`}
                     >
                       {/* Email */}
                       <td className="px-3 py-2.5">
-                        <span className="max-w-[180px] block truncate text-xs font-medium text-gray-800 dark:text-gray-200">{u.email}</span>
+                        <button type="button" data-account={u.id} aria-expanded={isSelected} className="block max-w-[180px] truncate text-left text-xs font-medium text-gray-800 dark:text-gray-200">{u.email}</button>
                       </td>
                       {/* Name */}
                       <td className="px-3 py-2.5">
@@ -611,7 +320,7 @@ export function AdminPage({ user }: Props) {
                               : u.emailVerified
                                 ? <span className="rounded-full bg-green-100 px-1.5 py-0.5 text-[9px] font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400">verifiziert</span>
                                 : <span className="rounded-full bg-yellow-100 px-1.5 py-0.5 text-[9px] font-medium text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400">unbestätigt</span>}
-                          {u.stripeSubscriptionId &&
+                          {(u.stripeSubscriptionId || u.apiKeySubscriptionId) &&
                             <span className="rounded-full bg-blue-100 px-1.5 py-0.5 text-[9px] font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">abo aktiv</span>}
                           {u.admin &&
                             <span className="rounded-full bg-purple-100 px-1.5 py-0.5 text-[9px] font-medium text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">admin</span>}
@@ -628,13 +337,19 @@ export function AdminPage({ user }: Props) {
         {/* Detail panel */}
         {selected && (
           <DetailPanel
+            key={selected.id}
             user={selected}
-            onClose={() => setSelected(null)}
+            onClose={() => {
+              document.querySelector<HTMLButtonElement>(`[data-account="${selected.id}"]`)?.focus()
+              setSelected(null)
+            }}
             onUpdate={handleUserUpdate}
-            onDelete={handleUserDelete}
+            onRemoved={handleUserRemoved}
+            onBusy={setBusy}
           />
         )}
       </div>
+      </>)}
     </div>
   )
 }
