@@ -5,7 +5,7 @@ const resources = {
   de: {
     translation: {
       header: { badge: 'Kostenlos starten' },
-      nav: { home: 'Start', pricing: 'Preise', api: 'API' },
+      nav: { home: 'Start', pricing: 'Preise', api: 'API', menu: 'Menü', language: 'Sprache', darkMode: 'Dunkelmodus', account: 'Konto' },
       hero: {
         title: 'Hintergrund automatisch entfernen',
         subtitle_one: 'Lade bis zu {{count}} Bild hoch – PNG, JPG, WebP oder HEIC. Ergebnis als PNG, WebP oder JPG.',
@@ -358,7 +358,7 @@ const resources = {
   en: {
     translation: {
       header: { badge: 'Start for free' },
-      nav: { home: 'Home', pricing: 'Pricing', api: 'API' },
+      nav: { home: 'Home', pricing: 'Pricing', api: 'API', menu: 'Menu', language: 'Language', darkMode: 'Dark mode', account: 'Account' },
       hero: {
         title: 'Remove background automatically',
         subtitle_one: 'Upload up to {{count}} image – PNG, JPG, WebP or HEIC. Download as PNG, WebP or JPG.',
@@ -711,7 +711,7 @@ const resources = {
   fr: {
     translation: {
       header: { badge: 'Commencer gratuitement' },
-      nav: { home: 'Accueil', pricing: 'Tarifs', api: 'API' },
+      nav: { home: 'Accueil', pricing: 'Tarifs', api: 'API', menu: 'Menu', language: 'Langue', darkMode: 'Mode sombre', account: 'Compte' },
       hero: {
         title: "Supprimer l'arrière-plan automatiquement",
         subtitle_one: "Téléchargez jusqu'à {{count}} image – PNG, JPG, WebP ou HEIC. Résultat en PNG, WebP ou JPG.",
@@ -1039,7 +1039,7 @@ const resources = {
   es: {
     translation: {
       header: { badge: 'Empezar gratis' },
-      nav: { home: 'Inicio', pricing: 'Precios', api: 'API' },
+      nav: { home: 'Inicio', pricing: 'Precios', api: 'API', menu: 'Menú', language: 'Idioma', darkMode: 'Modo oscuro', account: 'Cuenta' },
       hero: {
         title: 'Eliminar fondo automáticamente',
         subtitle_one: 'Sube hasta {{count}} imagen – PNG, JPG, WebP o HEIC. Descarga en PNG, WebP o JPG.',
@@ -1367,7 +1367,7 @@ const resources = {
   tr: {
     translation: {
       header: { badge: 'Ücretsiz başla' },
-      nav: { home: 'Ana Sayfa', pricing: 'Fiyatlar', api: 'API' },
+      nav: { home: 'Ana Sayfa', pricing: 'Fiyatlar', api: 'API', menu: 'Menü', language: 'Dil', darkMode: 'Koyu mod', account: 'Hesap' },
       hero: {
         title: 'Arka planı otomatik kaldır',
         subtitle_one: "{{count}} adede kadar resim yükleyin – PNG, JPG, WebP veya HEIC. PNG, WebP veya JPG olarak indirin.",
