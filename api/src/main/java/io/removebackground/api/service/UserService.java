@@ -200,6 +200,16 @@ public class UserService implements UserDetailsService {
         return true;
     }
 
+    /** Gives the credit back after a download that never reached the user. */
+    @Transactional
+    public void refundHdCredit(String email) {
+        userRepository.findByEmailIgnoreCase(email).ifPresent(user -> {
+            user.setHdCreditUsedAt(null);
+            userRepository.save(user);
+            log.info("HD credit refunded for {}", email);
+        });
+    }
+
     @Transactional
     public void forgotPassword(String email, String lang) {
         userRepository.findByEmailIgnoreCase(email.toLowerCase().trim()).ifPresent(user -> {
