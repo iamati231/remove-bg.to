@@ -1,24 +1,20 @@
 package io.removebackground.api.controller;
 
-import com.stripe.Stripe;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stripe.exception.SignatureVerificationException;
+import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
-import com.stripe.model.Subscription;
-import com.stripe.model.checkout.Session;
 import com.stripe.net.Webhook;
-import com.stripe.param.checkout.SessionCreateParams;
-import io.removebackground.api.model.ApiKey;
+import io.removebackground.api.admin.ActivityLog;
 import io.removebackground.api.model.User;
-import io.removebackground.api.service.ApiKeyService;
-import io.removebackground.api.service.UserService;
-import jakarta.annotation.PostConstruct;
+import io.removebackground.api.repository.UserRepository;
+import io.removebackground.api.service.BillingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 @Slf4j
 @RestController
@@ -26,80 +22,25 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class StripeController {
 
-    private final ApiKeyService apiKeyService;
-    private final UserService userService;
-
-    @Value("${app.stripe.secret-key:}")
-    private String secretKey;
+    private final BillingService billingService;
+    private final UserRepository userRepository;
+    private final ObjectMapper objectMapper;
+    private final ActivityLog activityLog;
 
     @Value("${app.stripe.webhook-secret:}")
     private String webhookSecret;
 
-    @Value("${app.stripe.starter-price-id:}")
-    private String starterPriceId;
-
-    @Value("${app.stripe.pro-price-id:}")
-    private String proPriceId;
-
-    @Value("${app.stripe.success-url:https://remove-bg.to/api?upgraded=true}")
-    private String successUrl;
-
-    @Value("${app.stripe.cancel-url:https://remove-bg.to/api}")
-    private String cancelUrl;
-
-    @PostConstruct
-    void init() {
-        if (!secretKey.isBlank()) Stripe.apiKey = secretKey;
-    }
-
-    /** Creates a Stripe Checkout session for upgrading an existing API key. */
-    @PostMapping("/checkout")
-    public ResponseEntity<?> createCheckout(@RequestBody Map<String, String> body) {
-        if (secretKey.isBlank()) {
-            return ResponseEntity.status(503).body(Map.of("error", "Stripe not configured."));
-        }
-        String plan   = body.getOrDefault("plan", "").toUpperCase();
-        String apiKey = body.getOrDefault("apiKey", "");
-
-        String priceId = switch (plan) {
-            case "STARTER" -> starterPriceId;
-            case "PRO"     -> proPriceId;
-            default        -> "";
-        };
-        if (priceId.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Ungültiger Plan."));
-        }
-        if (apiKeyService.findByToken(apiKey).isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "API-Key nicht gefunden."));
-        }
-
-        try {
-            Session session = Session.create(
-                    SessionCreateParams.builder()
-                            .setMode(SessionCreateParams.Mode.SUBSCRIPTION)
-                            .addLineItem(SessionCreateParams.LineItem.builder()
-                                    .setPrice(priceId)
-                                    .setQuantity(1L)
-                                    .build())
-                            .setClientReferenceId(apiKey)
-                            .setSuccessUrl(successUrl)
-                            .setCancelUrl(cancelUrl)
-                            .build()
-            );
-            return ResponseEntity.ok(Map.of("url", session.getUrl()));
-        } catch (Exception e) {
-            log.error("Stripe checkout error", e);
-            return ResponseEntity.status(500).body(Map.of("error", "Stripe error."));
-        }
-    }
-
-    /** Receives Stripe webhooks and upgrades the API key after successful payment. */
+    /** Receives Stripe webhooks. A failure answers 500, so that Stripe delivers the event again. */
     @PostMapping(value = "/webhook", consumes = "application/json")
     public ResponseEntity<String> webhook(
             @RequestBody String payload,
             @RequestHeader(value = "Stripe-Signature", required = false) String sigHeader) {
 
-        if (webhookSecret.isBlank()) return ResponseEntity.ok("skipped");
+        if (webhookSecret.isBlank()) {
+            // Not acknowledged, so that Stripe delivers the event again once the secret is set.
+            log.warn("Stripe webhook received, but no webhook secret is configured");
+            return ResponseEntity.status(503).body("not configured");
+        }
 
         Event event;
         try {
@@ -109,72 +50,50 @@ public class StripeController {
             return ResponseEntity.badRequest().body("invalid signature");
         }
 
-        if ("checkout.session.completed".equals(event.getType())) {
-            Session session = (Session) event.getDataObjectDeserializer()
-                    .getObject().orElse(null);
-            if (session != null) {
-                String apiKeyToken = session.getClientReferenceId();
-                String subId       = session.getSubscription();
-                if (apiKeyToken != null && !apiKeyToken.isBlank()) {
-                    // API key upgrade flow
-                    ApiKey.Plan newPlan = resolveplan(session, subId);
-                    if (newPlan != null) {
-                        apiKeyService.upgradePlan(apiKeyToken, newPlan, subId);
-                        log.info("Upgraded key {} to {} via Stripe", ApiKeyService.mask(apiKeyToken), newPlan);
-                    }
-                } else {
-                    // User subscription flow (no clientReferenceId)
-                    String customerId = session.getCustomer();
-                    if (customerId != null && subId != null) {
-                        User.Plan userPlan = resolveUserPlan(subId);
-                        if (userPlan != null) {
-                            userService.upgradePlan(customerId, subId, userPlan);
-                            log.info("Upgraded user with customer {} to {} via Stripe", customerId, userPlan);
-                        }
-                    }
-                }
-            }
-        } else if ("customer.subscription.deleted".equals(event.getType())) {
-            Subscription sub = (Subscription) event.getDataObjectDeserializer()
-                    .getObject().orElse(null);
-            if (sub != null) {
-                // Try API key first
-                var apiKey = apiKeyService.findBySubscriptionId(sub.getId());
-                if (apiKey.isPresent()) {
-                    apiKeyService.upgradePlan(apiKey.get().getKey(), ApiKey.Plan.FREE, null);
-                } else {
-                    // Try user subscription
-                    userService.downgradePlan(sub.getId());
-                }
-            }
+        String userId = null;
+        try {
+            // Only IDs are read from the event, whatever API version the endpoint sends it in;
+            // the state itself is read from Stripe, so a late or repeated event cannot roll it back.
+            JsonNode object = objectMapper.readTree(event.getDataObjectDeserializer().getRawJson());
+            userId = accountOf(object);
+            if (handle(event.getType(), object)) activityLog.add(event.getType(), "ok", userId, null);
+        } catch (Exception e) {
+            log.error("Stripe webhook {} ({}) failed", event.getType(), event.getId(), e);
+            activityLog.add(event.getType(), "error", userId, null);
+            return ResponseEntity.status(500).body("error");
         }
-
         return ResponseEntity.ok("ok");
     }
 
-    private ApiKey.Plan resolveplan(Session session, String subId) {
-        if (subId == null) return null;
+    /** The account of the event's customer, for the record only: a failed lookup must not stop the event. */
+    private String accountOf(JsonNode object) {
+        String customerId = object.path("customer").textValue();
+        if (customerId == null) return null;
         try {
-            Subscription sub = Subscription.retrieve(subId);
-            String priceId = sub.getItems().getData().get(0).getPrice().getId();
-            if (priceId.equals(starterPriceId)) return ApiKey.Plan.STARTER;
-            if (priceId.equals(proPriceId))     return ApiKey.Plan.PRO;
-        } catch (Exception e) {
-            log.warn("Could not resolve plan: {}", e.getMessage());
+            return userRepository.findByStripeCustomerId(customerId).map(User::getId).orElse(null);
+        } catch (RuntimeException e) {
+            log.warn("No account for the record of customer {}", customerId, e);
+            return null;
         }
-        return null;
     }
 
-    private User.Plan resolveUserPlan(String subId) {
-        if (subId == null) return null;
-        try {
-            Subscription sub = Subscription.retrieve(subId);
-            String priceId = sub.getItems().getData().get(0).getPrice().getId();
-            if (priceId.equals(starterPriceId)) return User.Plan.STARTER;
-            if (priceId.equals(proPriceId))     return User.Plan.PRO;
-        } catch (Exception e) {
-            log.warn("Could not resolve user plan: {}", e.getMessage());
+    /** Returns false for an event this application does not act on. */
+    private boolean handle(String type, JsonNode object) throws StripeException {
+        switch (type) {
+            // Only the former key checkout set a client_reference_id; its open sessions still arrive here.
+            case "checkout.session.completed" -> billingService.completeCheckout(
+                    object.path("client_reference_id").textValue(),
+                    object.path("customer").textValue(),
+                    object.path("subscription").textValue());
+            case "customer.subscription.updated",
+                 "customer.subscription.deleted",
+                 "customer.subscription.pending_update_applied",
+                 "customer.subscription.pending_update_expired" ->
+                    billingService.sync(object.path("id").textValue());
+            default -> {
+                return false;
+            }
         }
-        return null;
+        return true;
     }
 }

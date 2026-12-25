@@ -47,6 +47,8 @@ public class User {
 
     private String stripeCustomerId;
     private String stripeSubscriptionId;
+    /** Set while a cancelled subscription still runs: the moment it ends. */
+    private Instant subscriptionCancelAt;
 
     @Column(nullable = false)
     private Instant createdAt = Instant.now();

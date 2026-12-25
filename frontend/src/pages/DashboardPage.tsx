@@ -23,6 +23,8 @@ interface Props {
   onChangePassword: () => void
   onCheckout: (plan: 'STARTER' | 'PRO') => Promise<void>
   checkoutLoading: 'STARTER' | 'PRO' | null
+  onResume: () => void
+  resumeLoading: boolean
 }
 
 function UsageBar({ used, limit, className }: { used: number; limit: number; className?: string }) {
@@ -37,8 +39,8 @@ function UsageBar({ used, limit, className }: { used: number; limit: number; cla
   )
 }
 
-export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, onCheckout, checkoutLoading }: Props) {
-  const { t } = useTranslation()
+export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, onCheckout, checkoutLoading, onResume, resumeLoading }: Props) {
+  const { t, i18n } = useTranslation()
   const [tab, setTab] = useState<Tab>('usage')
   const [keyInfo, setKeyInfo] = useState<KeyInfo | null>(null)
   const [keyVisible, setKeyVisible] = useState(false)
@@ -316,6 +318,20 @@ export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, 
           <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-5 dark:border-indigo-700/50 dark:bg-indigo-900/20">
             <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-indigo-500">{t('dashboard.currentPlan')}</p>
             <p className="text-2xl font-extrabold text-gray-900 dark:text-white">{user.plan}</p>
+            {user.subscriptionCancelAt && (
+              <>
+                <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
+                  {t('auth.subscriptionEnds', { date: new Date(user.subscriptionCancelAt).toLocaleDateString(i18n.language, { dateStyle: 'long' }) })}
+                </p>
+                <button
+                  onClick={onResume}
+                  disabled={resumeLoading}
+                  className="mt-3 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors"
+                >
+                  {resumeLoading ? '…' : t('auth.resumeSubscription')}
+                </button>
+              </>
+            )}
           </div>
 
           {/* Upgrade options */}

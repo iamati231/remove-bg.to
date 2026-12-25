@@ -135,6 +135,10 @@ npm run dev   # http://localhost:5173, proxied /api → localhost:8080
 | `STRIPE_SECRET_KEY` | – | Stripe API Key |
 | `STRIPE_WEBHOOK_SECRET` | – | Stripe Webhook-Secret |
 
+Der Stripe-Webhook (`/api/v1/stripe/webhook`) braucht diese Events: `checkout.session.completed`,
+`customer.subscription.updated`, `customer.subscription.deleted`,
+`customer.subscription.pending_update_applied` und `customer.subscription.pending_update_expired`.
+
 ### Worker – Wichtige Umgebungsvariablen
 
 | Variable | Standard | Beschreibung |

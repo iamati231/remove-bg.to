@@ -31,7 +31,8 @@ class JobControllerTest {
     private final ClientIpService clientIpService = mock(ClientIpService.class);
 
     private final JobController controller =
-            new JobController(jobService, userService, ipRateLimitService, clientIpService);
+            new JobController(jobService, userService, ipRateLimitService, clientIpService,
+                    mock(io.removebackground.api.admin.ActivityLog.class));
 
     private static Authentication authAs(String email) {
         Authentication auth = mock(Authentication.class);

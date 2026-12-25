@@ -16,6 +16,7 @@ import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { AuthModal } from './components/AuthModal'
 import { PlansModal } from './components/PlansModal'
+import { UpgradeModal } from './components/UpgradeModal'
 import { ChangePasswordModal } from './components/ChangePasswordModal'
 import { useJobPolling } from './hooks/useJobPolling'
 import { useDarkMode } from './hooks/useDarkMode'
@@ -27,7 +28,7 @@ import { NutzungsbedingungenPage } from './pages/NutzungsbedingungenPage'
 import { StatusPage } from './pages/StatusPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { initConsentMode, trackEvent } from './hooks/useAnalytics'
-import { createJob, createJobFromUrl, getFileDownloadUrl, getFileInputUrl, deleteJob, createCheckout, cancelSubscription } from './api'
+import { createJob, createJobFromUrl, getFileDownloadUrl, getFileInputUrl, deleteJob, createCheckout, cancelSubscription, resumeSubscription } from './api'
 import { compositeAndExport, getExtension } from './utils/imageUtils'
 import type { OutputFormat } from './utils/imageUtils'
 import type { Job, LocalFile } from './types'
@@ -80,6 +81,7 @@ export default function App() {
   const [checkoutLoading, setCheckoutLoading] = useState<'STARTER' | 'PRO' | null>(null)
   const [hdCreditUsed, setHdCreditUsed] = useState(false)
   const [cancelLoading, setCancelLoading] = useState(false)
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false)
@@ -158,11 +160,42 @@ export default function App() {
       const url = await createCheckout(plan)
       window.location.href = url
     } catch (e) {
-      alert(e instanceof Error ? e.message : 'Checkout failed')
+      const code = e instanceof Error ? e.message : ''
+      if (code === 'SUBSCRIPTION_EXISTS' || code === 'ALREADY_SUBSCRIBED') {
+        // The server has just asked Stripe and stored the answer: show it.
+        await refetchUser()
+        if (code === 'SUBSCRIPTION_EXISTS' && plan === 'PRO') {
+          // There is a subscription already: it is changed, after a confirmation.
+          setShowPlansModal(false)
+          setShowUpgradeModal(true)
+        } else {
+          alert(t('auth.alreadySubscribed'))
+        }
+      } else {
+        alert(code || 'Checkout failed')
+      }
     } finally {
       setCheckoutLoading(null)
     }
-  }, [user])
+  }, [user, t, refetchUser])
+
+  /** Cancels at the end of the period, or withdraws that cancellation. */
+  const toggleSubscription = useCallback(async () => {
+    const cancelled = Boolean(user?.subscriptionCancelAt)
+    if (!cancelled && !confirm(t('auth.cancelSubscriptionConfirm'))) return
+    setCancelLoading(true)
+    try {
+      await (cancelled ? resumeSubscription() : cancelSubscription())
+      await refetchUser()
+      alert(t(cancelled ? 'auth.resumeSubscriptionSuccess' : 'auth.cancelSubscriptionSuccess'))
+    } catch {
+      // The subscription may have ended or changed meanwhile: a retry needs the current state.
+      await refetchUser()
+      alert(t(cancelled ? 'auth.resumeSubscriptionError' : 'auth.cancelSubscriptionError'))
+    } finally {
+      setCancelLoading(false)
+    }
+  }, [user?.subscriptionCancelAt, t, refetchUser])
 
   const [localFiles, setLocalFiles] = useState<LocalFile[]>([])
   const [job, setJob] = useState<Job | null>(null)
@@ -537,29 +570,19 @@ export default function App() {
                           Admin-Panel
                         </button>
                       )}
-                      {/* Cancel subscription */}
-                      {user.plan !== 'FREE' && (
+                      {/* Cancel subscription, or keep a cancelled one */}
+                      {(user.plan !== 'FREE' || user.subscriptionCancelAt) && (
                         <button
-                          onClick={async () => {
-                            setUserMenuOpen(false)
-                            if (!confirm(t('auth.cancelSubscriptionConfirm'))) return
-                            setCancelLoading(true)
-                            try {
-                              await cancelSubscription()
-                              alert(t('auth.cancelSubscriptionSuccess'))
-                            } catch {
-                              alert(t('auth.cancelSubscriptionError'))
-                            } finally {
-                              setCancelLoading(false)
-                            }
-                          }}
+                          onClick={() => { setUserMenuOpen(false); void toggleSubscription() }}
                           disabled={cancelLoading}
-                          className="flex w-full items-center gap-2 px-3 py-3.5 md:py-2 text-xs max-md:text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
+                          className={`flex w-full items-center gap-2 px-3 py-3.5 md:py-2 text-xs max-md:text-sm transition-colors ${user.subscriptionCancelAt
+                            ? 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700'
+                            : 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20'}`}
                         >
                           <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
                           </svg>
-                          {cancelLoading ? '…' : t('auth.cancelSubscription')}
+                          {cancelLoading ? '…' : t(user.subscriptionCancelAt ? 'auth.resumeSubscription' : 'auth.cancelSubscription')}
                         </button>
                       )}
                       {/* Logout */}
@@ -733,6 +756,8 @@ export default function App() {
           onChangePassword={() => setShowChangePasswordModal(true)}
           onCheckout={handleUpgrade}
           checkoutLoading={checkoutLoading}
+          onResume={toggleSubscription}
+          resumeLoading={cancelLoading}
         />
       )}
 
@@ -1028,6 +1053,13 @@ export default function App() {
         <ChangePasswordModal onClose={() => setShowChangePasswordModal(false)} />
       )}
 
+      {showUpgradeModal && (
+        <UpgradeModal
+          cancelled={Boolean(user?.subscriptionCancelAt)}
+          onUpgraded={refetchUser}
+          onClose={() => setShowUpgradeModal(false)}
+        />
+      )}
       {showPlansModal && (
         <PlansModal
           onClose={() => setShowPlansModal(false)}

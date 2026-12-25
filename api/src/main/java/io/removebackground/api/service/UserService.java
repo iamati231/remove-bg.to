@@ -106,16 +106,17 @@ public class UserService implements UserDetailsService {
                 .orElse(false);
     }
 
+    /** Returns whether the address has what it needs: verified already, or a mail on its way. */
     @Transactional
-    public void resendVerification(String email, String lang) {
+    public boolean resendVerification(String email, String lang) {
         User user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new IllegalArgumentException("USER_NOT_FOUND"));
-        if (user.isEmailVerified()) return;
+        if (user.isEmailVerified()) return true;
         String token = generateSecureToken();
         user.setVerificationToken(token);
         user.setVerificationTokenExpiry(Instant.now().plus(1, java.time.temporal.ChronoUnit.HOURS));
         userRepository.save(user);
-        emailService.sendVerificationEmail(email, token, lang != null ? lang : "de", false);
+        return emailService.sendVerificationEmail(email, token, lang != null ? lang : "de", false);
     }
 
     @Transactional
@@ -161,25 +162,16 @@ public class UserService implements UserDetailsService {
                 .orElse(50);
     }
 
+    /** Stores what the account's subscription grants and mirrors it onto the account's API key. */
     @Transactional
-    public void upgradePlan(String stripeCustomerId, String stripeSubscriptionId, User.Plan plan) {
-        userRepository.findByStripeCustomerId(stripeCustomerId).ifPresent(user -> {
+    public void setSubscription(String email, User.Plan plan, String stripeSubscriptionId, Instant cancelAt) {
+        userRepository.findByEmailIgnoreCase(email).ifPresent(user -> {
             user.setPlan(plan);
             user.setStripeSubscriptionId(stripeSubscriptionId);
+            user.setSubscriptionCancelAt(cancelAt);
             userRepository.save(user);
             apiKeyService.syncPlanForEmail(user.getEmail(), plan, stripeSubscriptionId);
-            log.info("User {} upgraded to plan {}", user.getEmail(), plan);
-        });
-    }
-
-    @Transactional
-    public void downgradePlan(String stripeSubscriptionId) {
-        userRepository.findByStripeSubscriptionId(stripeSubscriptionId).ifPresent(user -> {
-            user.setPlan(User.Plan.FREE);
-            user.setStripeSubscriptionId(null);
-            userRepository.save(user);
-            apiKeyService.syncPlanForEmail(user.getEmail(), User.Plan.FREE, null);
-            log.info("User {} downgraded to FREE", user.getEmail());
+            log.info("User {} is on plan {}", user.getEmail(), plan);
         });
     }
 
@@ -210,16 +202,18 @@ public class UserService implements UserDetailsService {
         });
     }
 
+    /** Returns whether a mail went out. The public endpoint must not tell: it would reveal who has an account. */
     @Transactional
-    public void forgotPassword(String email, String lang) {
-        userRepository.findByEmailIgnoreCase(email.toLowerCase().trim()).ifPresent(user -> {
+    public boolean forgotPassword(String email, String lang) {
+        return userRepository.findByEmailIgnoreCase(email.toLowerCase().trim()).map(user -> {
             String token = generateSecureToken();
             user.setResetPasswordToken(token);
             user.setResetPasswordTokenExpiry(Instant.now().plus(1, java.time.temporal.ChronoUnit.HOURS));
             userRepository.save(user);
-            emailService.sendPasswordResetEmail(email, token, lang != null ? lang : "de");
+            boolean sent = emailService.sendPasswordResetEmail(email, token, lang != null ? lang : "de");
             log.info("Password reset requested for {}", email);
-        });
+            return sent;
+        }).orElse(false);
     }
 
     @Transactional

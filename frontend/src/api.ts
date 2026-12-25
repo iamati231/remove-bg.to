@@ -58,25 +58,34 @@ export async function hdDownloadFile(jobId: string, fileId: string): Promise<Blo
   return res.blob()
 }
 
-export async function createCheckout(plan: 'STARTER' | 'PRO'): Promise<string> {
-  const res = await fetch(`${BASE}/user/checkout`, {
+/** A rejected call throws an Error that carries the server's code, e.g. SUBSCRIPTION_EXISTS. */
+async function postUser<T>(path: string, body?: object): Promise<T> {
+  const res = await fetch(`${BASE}/user/${path}`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ plan }),
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
   })
   const data = await res.json()
-  if (!res.ok) throw new Error(data.error || 'Checkout failed')
-  return data.url as string
+  if (!res.ok) throw new Error(data.error || 'Request failed')
+  return data as T
+}
+
+export async function createCheckout(plan: 'STARTER' | 'PRO'): Promise<string> {
+  return (await postUser<{ url: string }>('checkout', { plan })).url
+}
+
+/** Changes the running subscription. A paymentUrl means the payment still has to be completed there. */
+export function upgradeSubscription(plan: 'PRO'): Promise<{ plan?: string; paymentUrl?: string }> {
+  return postUser('upgrade', { plan })
 }
 
 export async function cancelSubscription(): Promise<void> {
-  const res = await fetch(`${BASE}/user/cancel-subscription`, {
-    method: 'POST',
-    credentials: 'include',
-  })
-  const data = await res.json()
-  if (!res.ok) throw new Error(data.error || 'Cancellation failed')
+  await postUser('cancel-subscription')
+}
+
+export async function resumeSubscription(): Promise<void> {
+  await postUser('resume-subscription')
 }
 
 // ── Admin ─────────────────────────────────────────────────────────────────────

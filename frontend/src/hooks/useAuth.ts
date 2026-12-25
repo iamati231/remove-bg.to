@@ -14,6 +14,8 @@ export interface AuthUser {
   monthlyApiJobCount?: number
   monthlyUiJobCount?: number
   admin?: boolean
+  /** Set while a cancelled subscription still runs (ISO timestamp). */
+  subscriptionCancelAt?: string | null
 }
 
 export function useAuth() {
@@ -25,11 +27,15 @@ export function useAuth() {
       const res = await fetch('/api/v1/auth/me', {
         credentials: 'include',
       })
-      if (!res.ok) { setUser(null); return }
+      if (!res.ok) {
+        // Any other status (a restart, a proxy error) says nothing about the session.
+        if ([401, 403, 404].includes(res.status)) setUser(null)
+        return
+      }
       const data = await res.json()
       setUser(data as AuthUser)
     } catch {
-      setUser(null)
+      // Offline: keep what is known. On the first load that is "logged out" anyway.
     }
   }, [])
 

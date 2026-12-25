@@ -57,6 +57,8 @@ public class DatabaseConfig {
                     "ALTER TABLE users ADD COLUMN lock_reason TEXT");
             addColumnIfMissing(stmt, "users", "deleted_at",
                     "ALTER TABLE users ADD COLUMN deleted_at INTEGER");
+            addColumnIfMissing(stmt, "users", "subscription_cancel_at",
+                    "ALTER TABLE users ADD COLUMN subscription_cancel_at INTEGER");
         } catch (SQLException e) {
             // Table doesn't exist yet — Hibernate will create it with the correct schema.
             log.debug("Migration skipped (table not yet created): {}", e.getMessage());

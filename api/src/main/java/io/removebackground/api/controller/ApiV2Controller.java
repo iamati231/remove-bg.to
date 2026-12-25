@@ -46,6 +46,7 @@ public class ApiV2Controller {
 
     private final ApiKeyService apiKeyService;
     private final WorkerClient  workerClient;
+    private final io.removebackground.api.admin.ActivityLog activityLog;
 
     private static final Set<String> ALLOWED_TYPES = Set.of("image/png", "image/jpeg", "image/webp");
 
@@ -111,6 +112,9 @@ public class ApiV2Controller {
 
         ApiKey apiKey = apiKeyService.findByToken(token).orElse(null);
         if (apiKey == null) return unauthorized("Invalid API key.");
+        if (apiKeyService.isAccountDisabled(apiKey)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "ACCOUNT_DISABLED"));
+        }
         // Nothing is read, decoded or downloaded for a key whose quota is used up.
         if (!apiKeyService.hasQuota(token)) return quotaExhausted(apiKey);
 
@@ -160,6 +164,7 @@ public class ApiV2Controller {
             // Count the call only now, so rejected input stays free. A URL call is counted before
             // its download, so the quota bounds how often the server fetches for a key.
             if (!apiKeyService.validateAndConsume(token)) return quotaExhausted(apiKey);
+            activityLog.countImages("api", 1);
 
             if (!upload) {
                 try {
