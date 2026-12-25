@@ -73,7 +73,8 @@ public class ApiV2Controller {
                 content = @Content(mediaType = "application/json")),
         @ApiResponse(responseCode = "403", description = "FREE plan — upgrade to STARTER or PRO required",
                 content = @Content(mediaType = "application/json")),
-        @ApiResponse(responseCode = "429", description = "Monthly request limit exceeded",
+        @ApiResponse(responseCode = "429", description = "Monthly request limit exceeded (RATE_LIMIT_EXCEEDED), "
+                        + "or more than 60 requests per minute per IP (TOO_MANY_REQUESTS with Retry-After)",
                 content = @Content(mediaType = "application/json"))
     })
     @PostMapping(value = "/remove-background", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)

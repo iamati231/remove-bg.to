@@ -10,6 +10,7 @@ import org.springframework.data.redis.core.ValueOperations;
 
 import java.io.PrintWriter;
 import java.time.Duration;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -18,9 +19,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
- * Regression tests for the Redis-backed job-creation rate limiter (previously an
- * in-memory ConcurrentHashMap, which reset on every deploy and didn't work across
- * multiple API instances).
+ * Regression tests for the Redis-backed rate limiter: job creation per hour and the public API
+ * ({@code /api/v2}) per minute (previously an in-memory ConcurrentHashMap, which reset on every
+ * deploy and didn't work across multiple API instances).
  */
 @SuppressWarnings("unchecked")
 class RateLimitFilterTest {
@@ -183,5 +184,97 @@ class RateLimitFilterTest {
 
         verify(chain).doFilter(request, response);
         verifyNoInteractions(redis);
+    }
+
+    /** A lost INCR reply or a failed EXPIRE leaves the key without TTL; it must not block the IP for good. */
+    @Test
+    void restoresTheExpiryOfAStuckJobCreationKey() throws Exception {
+        assertExpiryRestored(jobCreateRequest("203.0.113.12"), "ratelimit:jobcreate:203.0.113.12",
+                21L, Duration.ofHours(1));
+    }
+
+    @Test
+    void restoresTheExpiryOfAStuckPublicApiKey() throws Exception {
+        assertExpiryRestored(apiCall("203.0.113.13"), "ratelimit:apiv2:203.0.113.13",
+                61L, Duration.ofMinutes(1));
+    }
+
+    private static void assertExpiryRestored(HttpServletRequest request, String key, long count, Duration window)
+            throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(valueOps);
+        when(valueOps.increment(key)).thenReturn(count);
+        when(redis.getExpire(key)).thenReturn(-1L);
+
+        RateLimitFilter filter = new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        when(response.getWriter()).thenReturn(mock(PrintWriter.class));
+
+        filter.doFilter(request, response, mock(FilterChain.class));
+
+        verify(redis).expire(key, window);
+        verify(response).setStatus(429);
+    }
+
+    /** Renewing a running window on every rejected call would lock a busy client out for good. */
+    @Test
+    void doesNotExtendARunningWindowOverTheLimit() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(valueOps);
+        when(valueOps.increment(anyString())).thenReturn(21L);
+        when(redis.getExpire(anyString())).thenReturn(30L);
+
+        RateLimitFilter filter = new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        when(response.getWriter()).thenReturn(mock(PrintWriter.class));
+
+        filter.doFilter(jobCreateRequest("203.0.113.14"), response, mock(FilterChain.class));
+
+        verify(redis, never()).expire(anyString(), any(Duration.class));
+        verify(response).setStatus(429);
+    }
+
+    /** Restoring the expiry is a repair on the side; if it fails, the limit still holds. */
+    @Test
+    void stillBlocksWhenTheExpiryCannotBeChecked() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(valueOps);
+        when(valueOps.increment(anyString())).thenReturn(21L);
+        when(redis.getExpire(anyString())).thenThrow(new RuntimeException("timeout"));
+
+        RateLimitFilter filter = new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        when(response.getWriter()).thenReturn(mock(PrintWriter.class));
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilter(jobCreateRequest("203.0.113.16"), response, chain);
+
+        verify(response).setStatus(429);
+        verify(chain, never()).doFilter(any(), any());
+    }
+
+    /** Behind the proxy, each limited path counts in its own bucket for the forwarded client IP. */
+    @Test
+    void countsEachPathInItsOwnBucketPerForwardedIp() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(valueOps);
+        RateLimitFilter filter = new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis);
+
+        for (String path : List.of("/api/v1/jobs", "/api/v2/process", "/api/v1/auth/login")) {
+            HttpServletRequest request = mock(HttpServletRequest.class);
+            when(request.getMethod()).thenReturn("POST");
+            when(request.getRequestURI()).thenReturn(path);
+            when(request.getRemoteAddr()).thenReturn("127.0.0.1");
+            when(request.getHeader("X-Forwarded-For")).thenReturn("203.0.113.15");
+            filter.doFilter(request, mock(HttpServletResponse.class), mock(FilterChain.class));
+        }
+
+        verify(valueOps).increment("ratelimit:jobcreate:203.0.113.15");
+        verify(valueOps).increment("ratelimit:apiv2:203.0.113.15");
+        verifyNoMoreInteractions(valueOps);
     }
 }
