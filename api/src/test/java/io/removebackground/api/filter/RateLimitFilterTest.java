@@ -236,6 +236,26 @@ class RateLimitFilterTest {
         verify(response).setStatus(429);
     }
 
+    /** Restoring the expiry is a repair on the side; if it fails, the limit still holds. */
+    @Test
+    void stillBlocksWhenTheExpiryCannotBeChecked() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(valueOps);
+        when(valueOps.increment(anyString())).thenReturn(21L);
+        when(redis.getExpire(anyString())).thenThrow(new RuntimeException("timeout"));
+
+        RateLimitFilter filter = new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        when(response.getWriter()).thenReturn(mock(PrintWriter.class));
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilter(jobCreateRequest("203.0.113.16"), response, chain);
+
+        verify(response).setStatus(429);
+        verify(chain, never()).doFilter(any(), any());
+    }
+
     /** Behind the proxy, each limited path counts in its own bucket for the forwarded client IP. */
     @Test
     void countsEachPathInItsOwnBucketPerForwardedIp() throws Exception {

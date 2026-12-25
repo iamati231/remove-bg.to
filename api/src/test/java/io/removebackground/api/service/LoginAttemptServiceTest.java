@@ -41,6 +41,16 @@ class LoginAttemptServiceTest {
         verify(redis).expire(KEY, Duration.ofMinutes(15));
     }
 
+    /** Restoring the expiry is a repair on the side; if it fails, a blocked IP stays blocked. */
+    @Test
+    void staysBlockedWhenTheExpiryCannotBeChecked() {
+        when(redis.opsForValue()).thenReturn(valueOps);
+        when(valueOps.get(KEY)).thenReturn("10");
+        when(redis.getExpire(KEY)).thenThrow(new RuntimeException("timeout"));
+
+        assertTrue(service.isBlocked("203.0.113.20"));
+    }
+
     /** Renewing on every blocked call would keep a retrying client locked out. */
     @Test
     void doesNotRenewARunningBlock() {

@@ -36,10 +36,16 @@ public class LoginAttemptService {
         try {
             String val = redis.opsForValue().get(key(ip));
             if (val == null) return false;
+            boolean blocked = Integer.parseInt(val) >= MAX_ATTEMPTS;
             // A counter without expiry (lost INCR reply, failed EXPIRE) would lock the IP out for good.
             // Checked here because a blocked IP never reaches recordFailure.
-            if (redis.getExpire(key(ip)) == -1L) redis.expire(key(ip), WINDOW);
-            return Integer.parseInt(val) >= MAX_ATTEMPTS;
+            // Own try: if this fails, the decision above still stands.
+            try {
+                if (redis.getExpire(key(ip)) == -1L) redis.expire(key(ip), WINDOW);
+            } catch (Exception e) {
+                log.warn("Redis unavailable (isBlocked) — expiry not set: {}", e.getMessage());
+            }
+            return blocked;
         } catch (Exception e) {
             log.warn("Redis unavailable (isBlocked) — failing open: {}", e.getMessage());
             return false;

@@ -75,13 +75,19 @@ public class RateLimitFilter implements Filter {
     private boolean isAllowed(String key, int max, Duration window) {
         try {
             Long count = redis.opsForValue().increment(key);
+            boolean allowed = count == null || count <= max;
             // The first request starts the clock. A key without expiry (lost INCR reply, failed EXPIRE)
             // would block the IP for good, so a rejected request sets it again.
             // shortcut: heals only over the limit, so that IP waits one extra window; check every request if that matters.
-            if (count != null && (count == 1L || (count > max && redis.getExpire(key) == -1L))) {
-                redis.expire(key, window);
+            // Own try: if this fails, the decision above still stands.
+            try {
+                if (count != null && (count == 1L || (!allowed && redis.getExpire(key) == -1L))) {
+                    redis.expire(key, window);
+                }
+            } catch (Exception e) {
+                log.warn("Redis unavailable (rate limit) — expiry not set: {}", e.getMessage());
             }
-            return count == null || count <= max;
+            return allowed;
         } catch (Exception e) {
             log.warn("Redis unavailable (rate limit) — failing open: {}", e.getMessage());
             return true;
