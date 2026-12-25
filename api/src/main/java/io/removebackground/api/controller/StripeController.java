@@ -7,20 +7,14 @@ import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
 import com.stripe.net.Webhook;
 import io.removebackground.api.admin.ActivityLog;
-import io.removebackground.api.model.ApiKey;
 import io.removebackground.api.model.User;
 import io.removebackground.api.repository.UserRepository;
-import io.removebackground.api.service.ApiKeyService;
 import io.removebackground.api.service.BillingService;
-import io.removebackground.api.service.StripeGateway;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 @Slf4j
 @RestController
@@ -28,70 +22,13 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class StripeController {
 
-    private final ApiKeyService apiKeyService;
     private final BillingService billingService;
-    private final StripeGateway stripe;
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
     private final ActivityLog activityLog;
 
-    @Value("${app.stripe.secret-key:}")
-    private String secretKey;
-
     @Value("${app.stripe.webhook-secret:}")
     private String webhookSecret;
-
-    @Value("${app.stripe.starter-price-id:}")
-    private String starterPriceId;
-
-    @Value("${app.stripe.pro-price-id:}")
-    private String proPriceId;
-
-    @Value("${app.stripe.success-url:https://remove-bg.to/api?upgraded=true}")
-    private String successUrl;
-
-    @Value("${app.stripe.cancel-url:https://remove-bg.to/api}")
-    private String cancelUrl;
-
-    /** Creates a Stripe Checkout session for upgrading an existing API key. */
-    @PostMapping("/checkout")
-    public ResponseEntity<?> createCheckout(@RequestBody Map<String, String> body) {
-        if (secretKey.isBlank()) {
-            return ResponseEntity.status(503).body(Map.of("error", "Stripe not configured."));
-        }
-        String plan   = body.getOrDefault("plan", "").toUpperCase();
-        String apiKey = body.getOrDefault("apiKey", "");
-
-        String priceId = switch (plan) {
-            case "STARTER" -> starterPriceId;
-            case "PRO"     -> proPriceId;
-            default        -> "";
-        };
-        if (priceId.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Ungültiger Plan."));
-        }
-        ApiKey key = apiKeyService.findByToken(apiKey).orElse(null);
-        if (key == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "API-Key nicht gefunden."));
-        }
-        if (apiKeyService.isAccountDisabled(key)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "ACCOUNT_DISABLED"));
-        }
-        boolean subscribed = key.getStripeSubscriptionId() != null
-                || userRepository.findByEmailIgnoreCase(key.getEmail())
-                        .map(User::getStripeSubscriptionId).isPresent();
-        if (subscribed) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "SUBSCRIPTION_EXISTS"));
-        }
-
-        try {
-            return ResponseEntity.ok(Map.of("url",
-                    stripe.checkoutUrl(null, apiKey, priceId, successUrl, cancelUrl)));
-        } catch (Exception e) {
-            log.error("Stripe checkout error", e);
-            return ResponseEntity.status(500).body(Map.of("error", "Stripe error."));
-        }
-    }
 
     /** Receives Stripe webhooks. A failure answers 500, so that Stripe delivers the event again. */
     @PostMapping(value = "/webhook", consumes = "application/json")
@@ -143,6 +80,7 @@ public class StripeController {
     /** Returns false for an event this application does not act on. */
     private boolean handle(String type, JsonNode object) throws StripeException {
         switch (type) {
+            // Only the former key checkout set a client_reference_id; its open sessions still arrive here.
             case "checkout.session.completed" -> billingService.completeCheckout(
                     object.path("client_reference_id").textValue(),
                     object.path("customer").textValue(),

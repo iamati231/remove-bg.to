@@ -252,17 +252,33 @@ class BillingTest {
     }
 
     @Test
-    void keyCheckoutDoesNotAddASecondSubscription() throws Exception {
-        User user = account(User.Plan.STARTER, newId("sub"));
-        ApiKey key = keyOf(user, ApiKey.Plan.STARTER, user.getStripeSubscriptionId());
+    void theKeyCheckoutIsGone() throws Exception {
+        ApiKey key = keyOf(account(User.Plan.FREE, null), ApiKey.Plan.FREE, null);
 
         MockHttpServletResponse response = mockMvc.perform(post("/api/v1/stripe/checkout")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"plan\":\"PRO\",\"apiKey\":\"%s\"}".formatted(key.getKey())))
                 .andReturn().getResponse();
 
-        assertThat(response.getStatus()).isEqualTo(409);
+        assertThat(response.getStatus()).isEqualTo(404);
         verifyNoInteractions(stripe);
+    }
+
+    @Test
+    void aSessionOpenedByTheFormerKeyCheckoutStillReachesItsKey() throws Exception {
+        User user = account(User.Plan.FREE, null);
+        ApiKey key = keyOf(user, ApiKey.Plan.FREE, null);
+        String sub = newId("sub");
+        stripeHas(subscription(sub, user, "active", "price_pro"));
+
+        // That checkout named no customer, so the event carries one that no account holds.
+        int status = webhookObject("checkout.session.completed",
+                "{\"object\":\"checkout.session\",\"customer\":\"%s\",\"client_reference_id\":\"%s\",\"subscription\":\"%s\"}"
+                        .formatted(newId("cus"), key.getKey(), sub));
+
+        assertThat(status).isEqualTo(200);
+        assertThat(reload(key).getPlan()).isEqualTo(ApiKey.Plan.PRO);
+        assertThat(reload(key).getStripeSubscriptionId()).isEqualTo(sub);
     }
 
     // ── Cancellation ─────────────────────────────────────────────────────────
@@ -524,22 +540,6 @@ class BillingTest {
 
         assertThat(reload(user).getPlan()).isEqualTo(User.Plan.PRO);
         assertThat(reload(user).getSubscriptionCancelAt()).isEqualTo(Instant.ofEpochSecond(PERIOD_END));
-    }
-
-    @Test
-    void theKeyOfALockedAccountCannotBuy() throws Exception {
-        User user = account(User.Plan.FREE, null);
-        ApiKey key = keyOf(user, ApiKey.Plan.FREE, null);
-        user.setLocked(true);
-        users.save(user);
-
-        MockHttpServletResponse response = mockMvc.perform(post("/api/v1/stripe/checkout")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"plan\":\"PRO\",\"apiKey\":\"%s\"}".formatted(key.getKey())))
-                .andReturn().getResponse();
-
-        assertThat(response.getStatus()).isEqualTo(403);
-        verifyNoInteractions(stripe);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
