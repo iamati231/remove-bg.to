@@ -577,7 +577,7 @@ export default function App() {
                           disabled={cancelLoading}
                           className={`flex w-full items-center gap-2 px-3 py-3.5 md:py-2 text-xs max-md:text-sm transition-colors ${user.subscriptionCancelAt
                             ? 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700'
-                            : 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20'}`}
+                            : 'text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-900/20'}`}
                         >
                           <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
@@ -810,7 +810,7 @@ export default function App() {
               <button
                 onClick={() => handleUpgrade('PRO')}
                 disabled={checkoutLoading !== null}
-                className="rounded-lg bg-yellow-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-yellow-600 disabled:opacity-60 transition-colors"
+                className="rounded-lg bg-yellow-500 px-3 py-1.5 text-xs font-semibold text-gray-900 hover:bg-yellow-600 disabled:opacity-60 transition-colors"
               >
                 {checkoutLoading === 'PRO' ? '…' : t('auth.upgradeBtnPro')}
               </button>
@@ -969,7 +969,7 @@ export default function App() {
               <button
                 onClick={handleDownloadZip}
                 disabled={zipLoading}
-                className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-green-700 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+                className="inline-flex items-center gap-2 rounded-xl bg-green-700 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-green-800 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
               >
                 {zipLoading ? (
                   <>

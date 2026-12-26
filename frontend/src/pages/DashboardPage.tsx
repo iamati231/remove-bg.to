@@ -132,7 +132,7 @@ export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, 
             onClick={() => setTab(tb.id)}
             className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
               tab === tb.id
-                ? 'bg-white text-indigo-600 shadow-sm dark:bg-gray-700 dark:text-indigo-400'
+                ? 'bg-white text-indigo-600 shadow-sm dark:bg-gray-700 dark:text-indigo-300'
                 : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
             }`}
           >
@@ -281,7 +281,7 @@ export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, 
                 </div>
               </div>
               {profileMsg && (
-                <p className={`text-xs ${profileMsg.ok ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                <p className={`text-xs ${profileMsg.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                   {profileMsg.text}
                 </p>
               )}
@@ -316,7 +316,7 @@ export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, 
         <div className="space-y-4">
           {/* Current plan */}
           <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-5 dark:border-indigo-700/50 dark:bg-indigo-900/20">
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-indigo-500">{t('dashboard.currentPlan')}</p>
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">{t('dashboard.currentPlan')}</p>
             <p className="text-2xl font-extrabold text-gray-900 dark:text-white">{user.plan}</p>
             {user.subscriptionCancelAt && (
               <>
