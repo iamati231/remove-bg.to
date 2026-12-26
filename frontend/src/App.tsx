@@ -437,7 +437,7 @@ export default function App() {
               <button
                 onClick={() => navigate(`/${lang}`)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  isMainPage ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
+                  isMainPage ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200'
                 }`}
               >
                 {t('nav.home')}
@@ -445,7 +445,7 @@ export default function App() {
               <button
                 onClick={() => navigate(`/${lang}/pricing`)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  isPricingPage ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
+                  isPricingPage ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200'
                 }`}
               >
                 {t('nav.pricing')}
@@ -453,7 +453,7 @@ export default function App() {
               <button
                 onClick={() => navigate(`/${lang}/api`)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  isApiPage ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
+                  isApiPage ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200'
                 }`}
               >
                 {t('nav.api')}
@@ -469,7 +469,7 @@ export default function App() {
                   <button
                     onClick={() => { setMobileMenuOpen(false); setUserMenuOpen(!userMenuOpen) }}
                     aria-expanded={userMenuOpen}
-                    className="flex h-11 w-11 items-center justify-center gap-1.5 rounded-full border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors md:h-auto md:w-auto md:justify-start md:rounded-lg md:border md:px-2 md:py-1.5"
+                    className="flex h-11 w-11 items-center justify-center gap-1.5 rounded-full border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 transition-colors md:h-auto md:w-auto md:justify-start md:rounded-lg md:border md:px-2 md:py-1.5"
                   >
                     <span className="sr-only md:hidden">{t('nav.account')}: {userDisplayName}</span>
                     <span className={`hidden rounded-full px-2 py-0.5 text-xs font-semibold md:inline ${planColors}`}>
@@ -496,7 +496,7 @@ export default function App() {
                       {/* Account info + dashboard link */}
                       <button
                         onClick={() => { setUserMenuOpen(false); navigate(`/${lang}/account`) }}
-                        className="flex w-full items-center gap-2 rounded-t-xl px-3 py-2.5 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors border-b border-gray-100 dark:border-gray-700"
+                        className="group flex w-full items-center gap-2 rounded-t-xl px-3 py-2.5 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors border-b border-gray-100 dark:border-gray-700"
                       >
                         {user.firstName ? (
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">
@@ -511,10 +511,10 @@ export default function App() {
                           {user.firstName && (
                             <p className="truncate text-xs max-md:text-sm font-semibold text-gray-900 dark:text-white">{userDisplayName}</p>
                           )}
-                          <p className="truncate text-[10px] max-md:text-xs text-gray-500 dark:text-gray-400">{user.email}</p>
+                          <p className="truncate text-[10px] max-md:text-xs text-gray-500 dark:text-gray-400 dark:group-hover:text-gray-300">{user.email}</p>
                           <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold md:hidden ${planColors}`}>{planLabel}</span>
                         </div>
-                        <svg className="h-3 w-3 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <svg className="h-3 w-3 shrink-0 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                         </svg>
                       </button>
@@ -527,7 +527,7 @@ export default function App() {
                           const barColor = pct >= 90 ? 'bg-red-500' : pct >= 70 ? 'bg-amber-400' : 'bg-green-500'
                           return (
                             <div className="mt-1.5">
-                              <div className="flex justify-between text-[10px] text-gray-400 mb-0.5 max-md:text-xs max-md:text-gray-500 max-md:dark:text-gray-400">
+                              <div className="flex justify-between text-[10px] text-gray-500 dark:text-gray-400 mb-0.5 max-md:text-xs">
                                 <span>{user.monthlyImagesRemaining} / {planLimit} {t('api.remainingLabel').toLowerCase()}</span>
                                 <span>{pct}%</span>
                               </div>
@@ -543,7 +543,7 @@ export default function App() {
                         onClick={() => { setUserMenuOpen(false); setShowChangePasswordModal(true) }}
                         className="flex w-full items-center gap-2 px-3 py-3.5 md:py-2 text-xs max-md:text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
                       >
-                        <svg className="h-3.5 w-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <svg className="h-3.5 w-3.5 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                         </svg>
                         {t('auth.changePasswordTitle')}
@@ -551,9 +551,9 @@ export default function App() {
                       {/* Reset password (fallback) */}
                       <button
                         onClick={() => { setUserMenuOpen(false); navigate(`/${lang}/forgot-password`) }}
-                        className="flex w-full items-center gap-2 px-3 py-3.5 md:py-2 text-xs max-md:text-sm text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors"
+                        className="flex w-full items-center gap-2 px-3 py-3.5 md:py-2 text-xs max-md:text-sm text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 transition-colors"
                       >
-                        <svg className="h-3.5 w-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <svg className="h-3.5 w-3.5 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
                         </svg>
                         {t('auth.forgotPasswordTitle')}
@@ -577,7 +577,7 @@ export default function App() {
                           disabled={cancelLoading}
                           className={`flex w-full items-center gap-2 px-3 py-3.5 md:py-2 text-xs max-md:text-sm transition-colors ${user.subscriptionCancelAt
                             ? 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700'
-                            : 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20'}`}
+                            : 'text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-900/20'}`}
                         >
                           <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
@@ -590,7 +590,7 @@ export default function App() {
                         onClick={() => { setUserMenuOpen(false); logout() }}
                         className="flex w-full items-center gap-2 rounded-b-xl border-t border-gray-100 px-3 py-3.5 md:py-2 text-xs max-md:text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
                       >
-                        <svg className="h-3.5 w-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <svg className="h-3.5 w-3.5 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                         </svg>
                         {t('auth.logout')}
@@ -612,7 +612,7 @@ export default function App() {
             <div className="relative hidden md:block">
               <button
                 onClick={() => setLangOpen(!langOpen)}
-                className="flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors"
+                className="flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 transition-colors"
               >
                 <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
@@ -810,7 +810,7 @@ export default function App() {
               <button
                 onClick={() => handleUpgrade('PRO')}
                 disabled={checkoutLoading !== null}
-                className="rounded-lg bg-yellow-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-yellow-600 disabled:opacity-60 transition-colors"
+                className="rounded-lg bg-yellow-500 px-3 py-1.5 text-xs font-semibold text-gray-900 hover:bg-yellow-600 disabled:opacity-60 transition-colors"
               >
                 {checkoutLoading === 'PRO' ? '…' : t('auth.upgradeBtnPro')}
               </button>
@@ -846,7 +846,7 @@ export default function App() {
                 <div className="mt-3">
                   <div className="flex items-center gap-3">
                     <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
-                    <span className="text-xs text-gray-400 dark:text-gray-500">{t('dropzone.urlOr')}</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">{t('dropzone.urlOr')}</span>
                     <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
                   </div>
                   <form onSubmit={handleUrlSubmit} className="mt-3 flex gap-2">
@@ -855,7 +855,7 @@ export default function App() {
                       value={urlInput}
                       onChange={(e) => setUrlInput(e.target.value)}
                       placeholder={t('dropzone.urlPlaceholder')}
-                      className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 [@media(pointer:coarse)]:text-base placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:placeholder-gray-500"
+                      className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 [@media(pointer:coarse)]:text-base placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:placeholder-gray-400"
                     />
                     <button
                       type="submit"
@@ -923,7 +923,7 @@ export default function App() {
                       className={`px-2.5 py-1 font-medium transition-colors ${
                         outputFormat === fmt
                           ? 'bg-indigo-600 text-white'
-                          : 'bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700'
+                          : 'bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200'
                       }`}
                     >
                       {formatLabel(fmt)}
@@ -969,7 +969,7 @@ export default function App() {
               <button
                 onClick={handleDownloadZip}
                 disabled={zipLoading}
-                className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-green-700 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+                className="inline-flex items-center gap-2 rounded-xl bg-green-700 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-green-800 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
               >
                 {zipLoading ? (
                   <>

@@ -46,9 +46,9 @@ export function StatusPage() {
   const overall = data?.status ?? 'ok'
 
   const bannerColor = {
-    ok: 'bg-green-500',
-    degraded: 'bg-yellow-500',
-    down: 'bg-red-500',
+    ok: 'bg-green-700',
+    degraded: 'bg-yellow-700',
+    down: 'bg-red-600',
   }[overall]
 
   const bannerText = {
@@ -91,7 +91,7 @@ export function StatusPage() {
             <span className="font-medium text-gray-800 dark:text-gray-200">
               {l[name] ?? name}
             </span>
-            <span className={`flex items-center gap-2 text-sm font-semibold ${status === 'up' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+            <span className={`flex items-center gap-2 text-sm font-semibold ${status === 'up' ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
               <span className={`h-2 w-2 rounded-full ${status === 'up' ? 'bg-green-500' : 'bg-red-500'}`} />
               {status === 'up' ? l.up : l.downLabel}
             </span>

@@ -79,7 +79,7 @@ export function DatenschutzPage() {
             </p>
             <button
               onClick={revokeConsent}
-              className="mt-2 rounded-lg border border-red-300 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
+              className="mt-2 rounded-lg border border-red-300 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
             >
               Revoke Consent
             </button>
@@ -197,7 +197,7 @@ export function DatenschutzPage() {
           </p>
           <button
             onClick={revokeConsent}
-            className="mt-2 rounded-lg border border-red-300 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
+            className="mt-2 rounded-lg border border-red-300 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
           >
             Einwilligung widerrufen
           </button>

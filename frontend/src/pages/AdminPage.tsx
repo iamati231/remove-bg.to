@@ -192,7 +192,7 @@ export function AdminPage({ user }: Props) {
         <StatCard label="Nutzer gesamt"    value={stats.total} />
         <StatCard label="Free"             value={stats.free}    color="text-gray-700 dark:text-gray-300" />
         <StatCard label="Starter"          value={stats.starter} color="text-blue-600 dark:text-blue-400" />
-        <StatCard label="Pro"              value={stats.pro}     color="text-yellow-600 dark:text-yellow-400" />
+        <StatCard label="Pro"              value={stats.pro}     color="text-yellow-700 dark:text-yellow-400" />
         <StatCard label="Monatliche Nutzung" value={stats.usage} sub="Bilder gesamt" />
         <StatCard label="Aktive Abos"      value={stats.withSub} color="text-green-600 dark:text-green-400" />
         <StatCard label="Fast am Limit"    value={stats.nearLimit} color={stats.nearLimit > 0 ? 'text-red-500' : 'text-gray-900 dark:text-white'} sub="≥ 90 %" />
@@ -241,7 +241,7 @@ export function AdminPage({ user }: Props) {
         <div className="min-w-0 flex-1 overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
           {loading ? (
             <div className="flex items-center justify-center py-16">
-              <svg className="h-6 w-6 animate-spin text-indigo-500" viewBox="0 0 24 24" fill="none">
+              <svg className="h-6 w-6 animate-spin text-indigo-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
               </svg>
