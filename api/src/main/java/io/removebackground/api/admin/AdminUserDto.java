@@ -41,5 +41,7 @@ public record AdminUserDto(
 
         Instant subscriptionCancelAt,
         // A subscription the API key holds on its own, apart from the account's.
-        String apiKeySubscriptionId
+        String apiKeySubscriptionId,
+        // This month's free HD download; only FREE accounts can use it.
+        boolean hdCreditAvailable
 ) {}

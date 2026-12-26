@@ -5,6 +5,8 @@ export interface AdminAccount extends AdminUser {
   subscriptionCancelAt: string | null
   /** A subscription the API key holds on its own, apart from the account's. */
   apiKeySubscriptionId: string | null
+  /** This month's free HD download; only FREE accounts can use it. */
+  hdCreditAvailable: boolean
 }
 
 export interface Finding {

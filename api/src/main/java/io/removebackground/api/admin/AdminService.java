@@ -251,7 +251,8 @@ public class AdminService {
                 key == null ? null : key.getResetMonth(),
 
                 u.getSubscriptionCancelAt(),
-                AdminStripeService.ownSubscription(u, key)
+                AdminStripeService.ownSubscription(u, key),
+                u.isHdCreditAvailable()
         );
     }
 }

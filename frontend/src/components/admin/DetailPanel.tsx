@@ -109,14 +109,19 @@ export function DetailPanel({ user, onClose, onUpdate, onRemoved, onBusy }: Prop
             <Row label="Verbleibend">{user.monthlyRemaining}</Row>
             <Row label="davon REST API">{user.monthlyUsageApi}</Row>
             <Row label="davon Web-App">{user.monthlyUsageUi}</Row>
+            <Row label="HD-Credit">
+              {user.plan !== 'FREE' ? `nicht nötig, ${user.plan} lädt immer in HD` : user.hdCreditAvailable ? 'verfügbar' : 'verbraucht'}
+            </Row>
           </dl>
           <div className="mt-2 flex flex-wrap gap-2">
             <button className={button} disabled={busy} onClick={() => run(() => update(adminApi.resetUsage(user.id)), 'Verbrauch dieses Monats auf 0 setzen?', 'Kontingent zurückgesetzt.')}>
               Kontingent zurücksetzen
             </button>
-            <button className={button} disabled={busy} onClick={() => run(() => update(adminApi.resetHd(user.id)), 'HD-Credit dieses Monats zurückgeben?', 'HD-Credit zurückgegeben.')}>
-              HD-Credit zurückgeben
-            </button>
+            {user.plan === 'FREE' && !user.hdCreditAvailable && (
+              <button className={button} disabled={busy} onClick={() => run(() => update(adminApi.resetHd(user.id)), 'HD-Credit dieses Monats zurückgeben?', 'HD-Credit zurückgegeben.')}>
+                HD-Credit zurückgeben
+              </button>
+            )}
           </div>
         </section>
 
