@@ -70,7 +70,7 @@ export function PricingPage({ lang, isLoggedIn, currentPlan, onLogin, onCheckout
               key={plan.key}
               className={`relative flex flex-col rounded-2xl border p-6 transition-opacity ${
                 isCurrent
-                  ? 'border-gray-300 bg-gray-100 opacity-60 dark:border-gray-600 dark:bg-gray-800/50'
+                  ? 'border-gray-300 bg-gray-100 dark:border-gray-600 dark:bg-gray-800/50'
                   : plan.highlight
                   ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 shadow-lg'
                   : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800'
@@ -87,15 +87,15 @@ export function PricingPage({ lang, isLoggedIn, currentPlan, onLogin, onCheckout
                 </span>
               )}
 
-              <p className={`text-lg font-bold ${isCurrent ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-white'}`}>{plan.name}</p>
+              <p className={`text-lg font-bold ${isCurrent ? 'text-gray-600 dark:text-gray-400' : 'text-gray-900 dark:text-white'}`}>{plan.name}</p>
               <p className={`mt-2 text-3xl font-extrabold ${isCurrent ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-white'}`}>
                 €{plan.price}
-                <span className="text-base font-normal text-gray-500 dark:text-gray-400">{t('api.perMonth')}</span>
+                <span className="text-base font-normal text-gray-600 dark:text-gray-400">{t('api.perMonth')}</span>
               </p>
               <ul className="mt-5 grow space-y-2.5">
                 {Array.isArray(plan.features) && plan.features.map((f, i) => (
-                  <li key={i} className={`flex items-center gap-2 text-sm ${isCurrent ? 'text-gray-400 dark:text-gray-500' : 'text-gray-600 dark:text-gray-300'}`}>
-                    <svg className={`h-4 w-4 shrink-0 ${isCurrent ? 'text-gray-400' : 'text-green-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <li key={i} className={`flex items-center gap-2 text-sm ${isCurrent ? 'text-gray-600 dark:text-gray-400' : 'text-gray-600 dark:text-gray-300'}`}>
+                    <svg className={`h-4 w-4 shrink-0 ${isCurrent ? 'text-gray-500' : 'text-green-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                     </svg>
                     {f}
@@ -106,7 +106,7 @@ export function PricingPage({ lang, isLoggedIn, currentPlan, onLogin, onCheckout
               {/* Button area — same height on every card */}
               <div className="mt-6">
                 {isCurrent ? (
-                  <div className="h-10 w-full rounded-xl border border-gray-400 dark:border-gray-600 flex items-center justify-center text-sm font-semibold text-gray-400 dark:text-gray-500 cursor-default">
+                  <div className="h-10 w-full rounded-xl border border-gray-400 dark:border-gray-600 flex items-center justify-center text-sm font-semibold text-gray-600 dark:text-gray-400 cursor-default">
                     {t('plansModal.currentBadge')}
                   </div>
                 ) : canUpgrade ? (
@@ -133,7 +133,7 @@ export function PricingPage({ lang, isLoggedIn, currentPlan, onLogin, onCheckout
 
       {/* Only show free-tier hint when NOT logged in */}
       {!isLoggedIn && (
-        <p className="mt-10 text-center text-sm text-gray-400">
+        <p className="mt-10 text-center text-sm text-gray-500 dark:text-gray-400">
           {t('pricing.freeTip')}
           {' '}
           <button onClick={() => navigate(`/${lang}`)} className="text-indigo-600 hover:underline dark:text-indigo-400">

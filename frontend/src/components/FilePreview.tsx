@@ -198,7 +198,7 @@ export function FilePreview({
                 <p className="truncate text-xs font-medium text-gray-800 dark:text-gray-200" title={lf.file.name}>
                   {basename(lf.file.name)}
                 </p>
-                <p className="text-xs text-gray-400 dark:text-gray-500">{formatBytes(lf.file.size)}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{formatBytes(lf.file.size)}</p>
               </div>
 
               {/* Status */}

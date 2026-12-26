@@ -110,7 +110,7 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
             className="w-full flex items-center gap-3 px-4 py-3 bg-green-50 dark:bg-green-900/10 border-b border-green-200 dark:border-green-800 hover:bg-green-100 dark:hover:bg-green-900/20 transition-colors text-left"
             onClick={() => setDetailsOpen(v => !v)}
           >
-            <span className="shrink-0 rounded bg-green-600 px-2.5 py-0.5 text-xs font-bold text-white tracking-wide">POST</span>
+            <span className="shrink-0 rounded bg-green-700 px-2.5 py-0.5 text-xs font-bold text-white tracking-wide">POST</span>
             <span className="font-mono text-sm text-gray-800 dark:text-gray-200 flex-1">/api/v2/remove-background</span>
             <span className="text-xs text-gray-600 dark:text-gray-400 hidden sm:block">Remove the background of an image</span>
             <svg className={`h-4 w-4 text-gray-500 dark:text-gray-400 transition-transform ${detailsOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -143,7 +143,7 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
             <div className="mx-5 mb-4 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 space-y-3">
               {/* API Key */}
               <div>
-                <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Authorization <span className="text-red-500">*</span></label>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Authorization <span className="text-red-600 dark:text-red-400">*</span></label>
                 <input
                   type="text"
                   placeholder="Bearer rmbg_YOUR_KEY"
@@ -155,11 +155,11 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
 
               {/* Input mode toggle */}
               <div>
-                <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Request body <span className="text-red-500">*</span></label>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Request body <span className="text-red-600 dark:text-red-400">*</span></label>
                 <div className="flex gap-1 mb-2">
                   {(['file', 'url'] as const).map(m => (
                     <button key={m} onClick={() => setInputMode(m)}
-                      className={`rounded px-3 py-1 text-xs font-semibold ${inputMode === m ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
+                      className={`rounded px-3 py-1 text-xs font-semibold ${inputMode === m ? 'bg-green-700 text-white' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
                       {m === 'file' ? t('api.fileUploadTab') : t('api.imageUrlTab')}
                     </button>
                   ))}
@@ -167,7 +167,7 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
                 {inputMode === 'file' ? (
                   <input type="file" accept="image/png,image/jpeg,image/webp"
                     onChange={e => setFileInput(e.target.files?.[0] ?? null)}
-                    className="text-xs text-gray-600 dark:text-gray-400 file:mr-3 file:rounded file:border-0 file:bg-green-600 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-white hover:file:bg-green-700" />
+                    className="text-xs text-gray-600 dark:text-gray-400 file:mr-3 file:rounded file:border-0 file:bg-green-700 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-white hover:file:bg-green-800" />
                 ) : (
                   <input type="url" placeholder="https://example.com/photo.jpg"
                     value={urlInput} onChange={e => setUrlInput(e.target.value)}
@@ -181,7 +181,7 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
                 <div className="flex gap-1">
                   {(['png', 'jpeg', 'webp'] as const).map(f => (
                     <button key={f} onClick={() => setFormat(f)}
-                      className={`rounded px-3 py-1 text-xs font-semibold uppercase ${format === f ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
+                      className={`rounded px-3 py-1 text-xs font-semibold uppercase ${format === f ? 'bg-green-700 text-white' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
                       {f === 'jpeg' ? 'JPG' : f.toUpperCase()}
                     </button>
                   ))}
@@ -192,7 +192,7 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
               <button
                 onClick={execute}
                 disabled={loading || !apiKeyInput.trim() || (inputMode === 'file' ? !fileInput : !urlInput.trim())}
-                className="rounded bg-green-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-green-700 disabled:opacity-40 transition-colors"
+                className="rounded bg-green-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-green-800 disabled:opacity-40 transition-colors"
               >
                 {loading ? t('api.tryExecuting') : t('api.tryExecute')}
               </button>
@@ -233,7 +233,7 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
           <div className="px-5 py-3">
             <div className="flex items-center gap-2 mb-3">
               <span className="font-semibold text-gray-700 dark:text-gray-300">Request body</span>
-              <span className="text-xs text-red-500">required</span>
+              <span className="text-xs text-red-600 dark:text-red-400">required</span>
               <span className="ml-auto rounded border border-gray-300 dark:border-gray-600 px-2 py-0.5 text-xs text-gray-600 dark:text-gray-400 font-mono">multipart/form-data</span>
             </div>
             <div className="rounded border border-gray-200 dark:border-gray-700 overflow-hidden">

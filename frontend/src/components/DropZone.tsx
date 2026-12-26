@@ -83,10 +83,10 @@ export function DropZone({ onFiles, disabled, currentCount = 0, maxFilesAllowed 
                 {t('dropzone.inactive')}{' '}
                 <span className="text-indigo-600 underline dark:text-indigo-400">{t('dropzone.select')}</span>
               </p>
-              <p className="mt-1 text-sm text-gray-400 dark:text-gray-500">
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 {t('dropzone.hint', { count: maxFilesAllowed, maxMb: maxSizeMb })}
               </p>
-              <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {t('dropzone.paste')}
               </p>
             </>

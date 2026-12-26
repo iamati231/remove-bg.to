@@ -154,7 +154,7 @@ export function LandingContent() {
             processedSrc={current.after}
             background="transparent"
           />
-          <p className="mt-3 text-center text-xs text-gray-400 dark:text-gray-500">
+          <p className="mt-3 text-center text-xs text-gray-500 dark:text-gray-400">
             {t('landing.demoHint')}
           </p>
         </div>

@@ -104,7 +104,7 @@ export function PlansModal({ onClose, onLogin, onCheckout, checkoutLoading, isLo
                 key={plan.key}
                 className={`relative flex flex-col rounded-xl border p-4 transition-opacity ${
                   isCurrent
-                    ? 'border-gray-300 bg-gray-100 dark:border-gray-600 dark:bg-gray-800/40 dark:opacity-50'
+                    ? 'border-gray-300 bg-gray-100 dark:border-gray-600 dark:bg-gray-800/40'
                     : highlight
                     ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60'
                     : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800/60'
@@ -128,7 +128,7 @@ export function PlansModal({ onClose, onLogin, onCheckout, checkoutLoading, isLo
                 </p>
                 <ul className="mt-3 grow space-y-1.5">
                   {Array.isArray(plan.features) && plan.features.map((f, i) => (
-                    <li key={i} className={`flex items-center gap-2 text-xs ${isCurrent ? 'text-gray-600 dark:text-gray-500' : 'text-gray-600 dark:text-gray-300'}`}>
+                    <li key={i} className={`flex items-center gap-2 text-xs ${isCurrent ? 'text-gray-600 dark:text-gray-400' : 'text-gray-600 dark:text-gray-300'}`}>
                       <svg className={`h-3.5 w-3.5 shrink-0 ${isCurrent ? 'text-gray-500' : 'text-green-700 dark:text-green-400'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                       </svg>
@@ -153,7 +153,7 @@ export function PlansModal({ onClose, onLogin, onCheckout, checkoutLoading, isLo
                     </button>
                   ) : (
                     /* Placeholder keeps card height equal */
-                    <div className="h-10 w-full rounded-xl border border-gray-300 dark:border-gray-600 flex items-center justify-center text-xs font-semibold text-gray-600 dark:text-gray-500 cursor-default">
+                    <div className="h-10 w-full rounded-xl border border-gray-300 dark:border-gray-600 flex items-center justify-center text-xs font-semibold text-gray-600 dark:text-gray-400 cursor-default">
                       {t('plansModal.currentBadge')}
                     </div>
                   )}

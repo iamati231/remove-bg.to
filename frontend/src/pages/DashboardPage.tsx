@@ -157,10 +157,10 @@ export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, 
             </div>
             <div className="flex items-end gap-2 mb-2">
               <span className="text-3xl font-extrabold text-gray-900 dark:text-white">{usedTotal}</span>
-              <span className="mb-0.5 text-sm text-gray-400">/ {planLimit}</span>
+              <span className="mb-0.5 text-sm text-gray-500 dark:text-gray-400">/ {planLimit}</span>
             </div>
             <UsageBar used={usedTotal} limit={planLimit} className="mb-1" />
-            <p className="text-xs text-gray-400">{user.monthlyImagesRemaining ?? 0} {t('api.remainingLabel').toLowerCase()}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">{user.monthlyImagesRemaining ?? 0} {t('api.remainingLabel').toLowerCase()}</p>
           </div>
 
           {/* Breakdown */}
@@ -224,7 +224,7 @@ export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, 
                 </button>
                 <button
                   onClick={handleCopy}
-                  className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors"
+                  className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 transition-colors"
                 >
                   {copied ? '✓' : t('api.copyKey')}
                 </button>
@@ -244,7 +244,7 @@ export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, 
               </div>
             </>
           ) : (
-            <p className="text-sm text-gray-400">{t('api.keyLoading')}</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">{t('api.keyLoading')}</p>
           )}
         </div>
       )}
@@ -302,7 +302,7 @@ export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, 
               onClick={onChangePassword}
               className="flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
             >
-              <svg className="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="h-4 w-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
               </svg>
               {t('auth.changePasswordTitle')}
@@ -340,7 +340,7 @@ export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, 
               {currentRank < 1 && (
                 <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
                   <p className="text-base font-bold text-gray-900 dark:text-white">{t('api.planStarter')}</p>
-                  <p className="mt-1 text-2xl font-extrabold text-gray-900 dark:text-white">€9<span className="text-sm font-normal text-gray-400">{t('api.perMonth')}</span></p>
+                  <p className="mt-1 text-2xl font-extrabold text-gray-900 dark:text-white">€9<span className="text-sm font-normal text-gray-600 dark:text-gray-400">{t('api.perMonth')}</span></p>
                   <button
                     onClick={() => onCheckout('STARTER')}
                     disabled={checkoutLoading !== null}
@@ -352,7 +352,7 @@ export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, 
               )}
               <div className={`rounded-2xl border border-indigo-500 bg-indigo-50 p-5 dark:bg-indigo-950/40 ${currentRank < 1 ? '' : 'sm:col-span-2'}`}>
                 <p className="text-base font-bold text-gray-900 dark:text-white">{t('api.planPro')}</p>
-                <p className="mt-1 text-2xl font-extrabold text-gray-900 dark:text-white">€29<span className="text-sm font-normal text-gray-400">{t('api.perMonth')}</span></p>
+                <p className="mt-1 text-2xl font-extrabold text-gray-900 dark:text-white">€29<span className="text-sm font-normal text-gray-600 dark:text-gray-400">{t('api.perMonth')}</span></p>
                 <button
                   onClick={() => onCheckout('PRO')}
                   disabled={checkoutLoading !== null}
