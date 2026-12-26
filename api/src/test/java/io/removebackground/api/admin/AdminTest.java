@@ -1,7 +1,7 @@
 package io.removebackground.api.admin;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.stripe.exception.ApiConnectionException;
 import com.stripe.model.Subscription;
 import com.stripe.net.ApiResource;
@@ -16,9 +16,9 @@ import io.removebackground.api.service.WorkerClient;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.TestPropertySource;
@@ -84,13 +84,13 @@ class AdminTest {
     @Autowired
     private ObjectMapper json;
 
-    @MockBean
+    @MockitoBean
     private StripeGateway stripe;
 
-    @MockBean
+    @MockitoBean
     private WorkerClient workerClient;
 
-    @MockBean
+    @MockitoBean
     private EmailService mail;
 
     // ── Access ───────────────────────────────────────────────────────────────

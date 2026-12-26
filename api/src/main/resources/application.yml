@@ -3,6 +3,20 @@ spring:
     multipart:
       max-file-size: 50MB
       max-request-size: 500MB
+  jackson:
+    # API clients keep getting and sending the same JSON as before Jackson 3.
+    use-jackson2-defaults: true
+  http:
+    clients:
+      imperative:
+        # HttpURLConnection, as before. Java's HttpClient offers an upgrade to HTTP/2,
+        # and the worker (uvicorn) then loses the request body.
+        factory: simple
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
+      include-exception: false
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -29,10 +43,6 @@ spring:
 
 server:
   port: 8080
-  error:
-    include-message: never
-    include-stacktrace: never
-    include-exception: false
 
 management:
   endpoints:
@@ -42,8 +52,6 @@ management:
   endpoint:
     health:
       show-details: when_authorized
-    prometheus:
-      enabled: true
   health:
     mail:
       enabled: false

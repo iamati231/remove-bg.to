@@ -7,7 +7,7 @@ KI-gestützte Hintergrundentfernung als Web-App – unterstützt Batch-Upload, i
 | Komponente | Technologie |
 |---|---|
 | Frontend | React 18 + TypeScript + Vite + Tailwind CSS |
-| API | Spring Boot 3.3 (Java 21) + SQLite |
+| API | Spring Boot 4.2 (Java 21) + SQLite |
 | Worker | Python 3.12 + FastAPI + rembg |
 | Cache / Queue | Redis 7 |
 | Reverse Proxy | Caddy (automatisches HTTPS) |
