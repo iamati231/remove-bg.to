@@ -146,13 +146,13 @@ Der Stripe-Webhook (`/api/v1/stripe/webhook`) braucht diese Events: `checkout.se
 | `MODEL_NAME` | `isnet-general-use` | rembg-Modell |
 | `WORKER_SECRET` | – | Muss mit API übereinstimmen |
 | `MAX_DIM_FREE` | `1500` | Max. Bildgröße (Free) in Pixeln |
-| `MAX_DIM_PRO` | `2500` | Max. Bildgröße (Pro) in Pixeln |
+| `MAX_DIM_PRO` | `4096` | Max. Bildgröße (Pro) in Pixeln |
 
 ### Empfohlene Modelle
 
 | Modell | Qualität | RAM-Bedarf | Empfehlung |
 |---|---|---|---|
-| `isnet-general-use` | Gut | ~2 GB | Standard, stabil |
+| `isnet-general-use` | Gut | ~3 GB | Standard, stabil |
 | `birefnet-general` | Sehr gut | ~6 GB | Nur auf Servern mit ≥8 GB RAM |
 
 ## Job-Lebenszyklus & Cleanup
