@@ -1,8 +1,10 @@
 package io.removebackground.api.config;
 
 import com.sun.net.httpserver.HttpServer;
+import io.removebackground.api.service.UserService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
@@ -24,12 +26,13 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.zip.GZIPInputStream;
 
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-/** Nothing sent to Sentry may carry the session cookie or the Authorization header. */
+/** What may be sent to Sentry: no session cookie, no Authorization header, no account address. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(SentryDataScrubbingTest.TestController.class)
 @TestPropertySource(properties = {
@@ -50,6 +53,9 @@ class SentryDataScrubbingTest {
     @LocalServerPort
     private int port;
 
+    @Autowired
+    private UserService userService;
+
     @DynamicPropertySource
     static void sentryDsn(DynamicPropertyRegistry registry) {
         registry.add("sentry.dsn", () -> "http://key@127.0.0.1:" + SENTRY_STUB.getAddress().getPort() + "/1");
@@ -64,8 +70,10 @@ class SentryDataScrubbingTest {
     /** Two requests: an event and the transaction of the same request share one request object. */
     @Test
     void eventsAndTransactionsCarryNoCredentials() throws Exception {
-        call("/api/v1/auth/test-success");
-        call("/api/v1/auth/test-failure");
+        String[] headers = {"Cookie", "auth_token=cookie-marker",
+                "Authorization", "Bearer rmbg_key-marker", "User-Agent", "agent-marker"};
+        call("/api/v1/auth/test-success", headers);
+        call("/api/v1/auth/test-failure", headers);
 
         String transaction = envelopeWith("transaction", "test-success");
         String event = envelopeWith("event", "test-failure");
@@ -78,11 +86,29 @@ class SentryDataScrubbingTest {
         });
     }
 
-    private void call(String path) throws Exception {
+    /** A signed-in request: the client address is reported, the account's address is not. */
+    @Test
+    void eventsAndTransactionsNameNoAccount() throws Exception {
+        String token = userService.register("mail-marker-" + UUID.randomUUID() + "@example.com",
+                "Test-passw0rd!", "de");
+        String[] headers = {"Cookie", "auth_token=" + token, "X-Forwarded-For", "203.0.113.7"};
+        call("/api/v1/auth/test-account-success", headers);
+        call("/api/v1/auth/test-account-failure", headers);
+
+        String transaction = envelopeWith("transaction", "test-account-success");
+        String event = envelopeWith("event", "test-account-failure");
+        assertSoftly(softly -> {
+            for (String sent : List.of(transaction, event)) {
+                softly.assertThat(sent)
+                        .contains("\"ip_address\":\"203.0.113.7\"")
+                        .doesNotContain("mail-marker");
+            }
+        });
+    }
+
+    private void call(String path, String[] headers) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-                .header("Cookie", "auth_token=cookie-marker")
-                .header("Authorization", "Bearer rmbg_key-marker")
-                .header("User-Agent", "agent-marker")
+                .headers(headers)
                 .build();
         HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding());
     }
@@ -124,6 +150,15 @@ class SentryDataScrubbingTest {
 
         @GetMapping("/api/v1/auth/test-failure")
         void fail() {
+            throw new IllegalStateException("test failure");
+        }
+
+        @GetMapping("/api/v1/auth/test-account-success")
+        void succeedSignedIn() {
+        }
+
+        @GetMapping("/api/v1/auth/test-account-failure")
+        void failSignedIn() {
             throw new IllegalStateException("test failure");
         }
     }
