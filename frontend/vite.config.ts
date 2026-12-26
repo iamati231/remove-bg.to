@@ -9,6 +9,10 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    // Vite 5's default, kept on purpose: the newer default would drop Safari 14/15 and other older browsers.
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+  },
   css: {
     postcss: {
       plugins: [

@@ -3,6 +3,7 @@ import io
 import os
 import logging
 import secrets
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, UploadFile, HTTPException, Header
 from fastapi.responses import Response
 from typing import Optional
@@ -15,8 +16,6 @@ register_heif_opener()
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
-
-app = FastAPI(title="rembg Worker", version="1.0.0", docs_url=None, redoc_url=None)
 
 MODEL_NAME = os.getenv("MODEL_NAME", "birefnet-general")
 WORKER_SECRET = os.getenv("WORKER_SECRET", "")
@@ -45,8 +44,8 @@ def get_session():
     return _session
 
 
-@app.on_event("startup")
-async def startup_event():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     """Pre-warm the model on startup to avoid cold start on first request."""
     logger.info("Pre-warming rembg model...")
     try:
@@ -54,6 +53,10 @@ async def startup_event():
         logger.info("Model warm-up complete")
     except Exception as e:
         logger.error(f"Model warm-up failed: {e}")
+    yield
+
+
+app = FastAPI(title="rembg Worker", version="1.0.0", docs_url=None, redoc_url=None, lifespan=lifespan)
 
 
 @app.get("/health")

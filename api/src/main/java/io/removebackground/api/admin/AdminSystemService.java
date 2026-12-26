@@ -6,7 +6,7 @@ import io.removebackground.api.service.EmailService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.core.env.Environment;
 import org.springframework.data.redis.connection.RedisConnectionCommands;
 import org.springframework.data.redis.core.RedisCallback;
@@ -43,8 +43,8 @@ public class AdminSystemService {
                               EmailService emailService, ClientIpService clientIpService,
                               @Qualifier("jobExecutor") ThreadPoolExecutor jobExecutor, Environment env) {
         this.restTemplate = builder
-                .setConnectTimeout(Duration.ofSeconds(3))
-                .setReadTimeout(Duration.ofSeconds(3))
+                .connectTimeout(Duration.ofSeconds(3))
+                .readTimeout(Duration.ofSeconds(3))
                 .build();
         this.redis = redis;
         this.userRepository = userRepository;

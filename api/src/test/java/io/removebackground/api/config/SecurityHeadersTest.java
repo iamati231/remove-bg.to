@@ -2,12 +2,13 @@ package io.removebackground.api.config;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -39,5 +40,13 @@ class SecurityHeadersTest {
                 .andExpect(status().isOk())
                 .andExpect(header().doesNotExist("X-Frame-Options"))
                 .andExpect(header().doesNotExist("X-Content-Type-Options"));
+    }
+
+    @Test
+    void theApiTakesNoYaml() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType("application/yaml")
+                        .content("email: nobody@example.test\npassword: wrong-pass-1\n"))
+                .andExpect(status().isUnsupportedMediaType());
     }
 }
