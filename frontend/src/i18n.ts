@@ -37,7 +37,7 @@ const resources = {
         urlPlaceholder: 'Bild-URL einfügen…',
         urlSubmit: 'Laden',
       },
-      filePreview: { compare: 'Vergleich', download: 'Herunterladen', quickDownload: 'Direkt laden', hdDownloadTitle: '1× HD-Download (volle Auflösung) – einmal pro Monat kostenlos', hdCreditExhausted: 'HD-Credit bereits verwendet. Verfügbar ab nächstem Monat.', hdDownloadFailed: 'HD-Download fehlgeschlagen.' },
+      filePreview: { compare: 'Vergleich', download: 'Herunterladen', quickDownload: 'Direkt laden', hdDownloadTitle: '1× HD-Download (bis 4096 px) – einmal pro Monat kostenlos', hdCreditExhausted: 'HD-Credit bereits verwendet. Verfügbar ab nächstem Monat.', hdDownloadFailed: 'HD-Download fehlgeschlagen.' },
       modal: {
         tabCompare: 'Vergleich',
         tabEdit: 'Bearbeiten',
@@ -406,7 +406,7 @@ const resources = {
         urlPlaceholder: 'Paste image URL…',
         urlSubmit: 'Load',
       },
-      filePreview: { compare: 'Compare', download: 'Download', quickDownload: 'Quick download', hdDownloadTitle: '1× HD download (full resolution) – once per month, free', hdCreditExhausted: 'HD credit already used. Available again next month.', hdDownloadFailed: 'HD download failed.' },
+      filePreview: { compare: 'Compare', download: 'Download', quickDownload: 'Quick download', hdDownloadTitle: '1× HD download (up to 4096 px) – once per month, free', hdCreditExhausted: 'HD credit already used. Available again next month.', hdDownloadFailed: 'HD download failed.' },
       modal: {
         tabCompare: 'Compare',
         tabEdit: 'Edit',
@@ -775,7 +775,7 @@ const resources = {
         urlPlaceholder: 'Coller l\'URL de l\'image…',
         urlSubmit: 'Charger',
       },
-      filePreview: { compare: 'Comparer', download: 'Télécharger', quickDownload: 'Téléchargement rapide', hdDownloadTitle: '1× téléchargement HD (pleine résolution) – une fois par mois, gratuit', hdCreditExhausted: 'Crédit HD déjà utilisé. Disponible le mois prochain.', hdDownloadFailed: 'Échec du téléchargement HD.' },
+      filePreview: { compare: 'Comparer', download: 'Télécharger', quickDownload: 'Téléchargement rapide', hdDownloadTitle: '1× téléchargement HD (jusqu’à 4096 px) – une fois par mois, gratuit', hdCreditExhausted: 'Crédit HD déjà utilisé. Disponible le mois prochain.', hdDownloadFailed: 'Échec du téléchargement HD.' },
       modal: {
         tabCompare: 'Comparer',
         tabEdit: 'Modifier',
@@ -1119,7 +1119,7 @@ const resources = {
         urlPlaceholder: 'Pegar URL de imagen…',
         urlSubmit: 'Cargar',
       },
-      filePreview: { compare: 'Comparar', download: 'Descargar', quickDownload: 'Descarga rápida', hdDownloadTitle: '1× descarga HD (resolución completa) – una vez al mes, gratis', hdCreditExhausted: 'Crédito HD ya utilizado. Disponible el próximo mes.', hdDownloadFailed: 'Error en la descarga HD.' },
+      filePreview: { compare: 'Comparar', download: 'Descargar', quickDownload: 'Descarga rápida', hdDownloadTitle: '1× descarga HD (hasta 4096 px) – una vez al mes, gratis', hdCreditExhausted: 'Crédito HD ya utilizado. Disponible el próximo mes.', hdDownloadFailed: 'Error en la descarga HD.' },
       modal: {
         tabCompare: 'Comparar',
         tabEdit: 'Editar',
@@ -1463,7 +1463,7 @@ const resources = {
         urlPlaceholder: 'Resim URL\'si yapıştır…',
         urlSubmit: 'Yükle',
       },
-      filePreview: { compare: 'Karşılaştır', download: 'İndir', quickDownload: 'Hızlı indir', hdDownloadTitle: '1× HD indirme (tam çözünürlük) – ayda bir kez ücretsiz', hdCreditExhausted: 'HD kredisi zaten kullanıldı. Gelecek ay tekrar kullanılabilir.', hdDownloadFailed: 'HD indirme başarısız.' },
+      filePreview: { compare: 'Karşılaştır', download: 'İndir', quickDownload: 'Hızlı indir', hdDownloadTitle: '1× HD indirme (4096 px’e kadar) – ayda bir kez ücretsiz', hdCreditExhausted: 'HD kredisi zaten kullanıldı. Gelecek ay tekrar kullanılabilir.', hdDownloadFailed: 'HD indirme başarısız.' },
       modal: {
         tabCompare: 'Karşılaştır',
         tabEdit: 'Düzenle',

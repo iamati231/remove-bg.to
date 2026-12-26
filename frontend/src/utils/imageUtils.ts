@@ -92,7 +92,12 @@ export async function compositeAndExport(
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error('toBlob failed'))),
+      (b) => {
+        // Release now: iOS caps the memory of all canvases, and the ZIP makes one per image.
+        canvas.width = canvas.height = 0
+        if (b) resolve(b)
+        else reject(new Error('toBlob failed'))
+      },
       getMimeType(format),
       0.92,
     )

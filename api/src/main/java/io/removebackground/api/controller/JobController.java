@@ -84,7 +84,7 @@ public class JobController {
 
         try {
             // Map plan → worker quality: FREE → "free", STARTER/PRO → "pro"
-            // The worker only distinguishes free (compressed 1500px) vs pro (full 6000px).
+            // The worker only distinguishes free (compressed 1500px) vs pro (full 4096px).
             // STARTER is a paid plan and should receive full-quality output.
             // The upload size limit follows the plan, not this quality.
             User.Plan plan = auth == null ? User.Plan.FREE

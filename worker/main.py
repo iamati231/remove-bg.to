@@ -91,7 +91,7 @@ async def process_image(
 
         # Quality settings
         is_pro = quality == "pro"
-        max_dim = int(os.getenv("MAX_DIM_PRO", "6000")) if is_pro else int(os.getenv("MAX_DIM_FREE", "1500"))
+        max_dim = int(os.getenv("MAX_DIM_PRO", "4096")) if is_pro else int(os.getenv("MAX_DIM_FREE", "1500"))
         compress_level = 2 if is_pro else 9
 
         # Resize if needed (apply EXIF orientation first — fixes 90° rotation on iPhone photos)
@@ -133,7 +133,7 @@ async def process_image(
             media_type = "image/webp"
             filename = "result.webp"
         else:  # png (default)
-            out_img.save(buf, format="PNG", optimize=True, compress_level=compress_level)
+            out_img.save(buf, format="PNG", compress_level=compress_level)
             media_type = "image/png"
             filename = "result.png"
         output_bytes = buf.getvalue()
