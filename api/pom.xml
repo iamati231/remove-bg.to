@@ -7,7 +7,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.3.13</version>
+    <version>4.2.1</version>
     <relativePath/>
   </parent>
 
@@ -23,7 +23,11 @@
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-web</artifactId>
+      <artifactId>spring-boot-starter-webmvc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-restclient</artifactId>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -44,14 +48,6 @@
       <artifactId>stripe-java</artifactId>
       <version>24.3.0</version>
     </dependency>
-    <dependency>
-      <groupId>com.fasterxml.jackson.core</groupId>
-      <artifactId>jackson-databind</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.fasterxml.jackson.datatype</groupId>
-      <artifactId>jackson-datatype-jsr310</artifactId>
-    </dependency>
     <!-- SQLite database for API-Key persistence -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -68,7 +64,13 @@
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-test</artifactId>
+      <artifactId>spring-boot-starter-webmvc-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- needed so that MockMvc runs requests through the real security filter chain -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-test</artifactId>
       <scope>test</scope>
     </dependency>
     <!-- Spring Security -->
@@ -103,7 +105,7 @@
     <dependency>
       <groupId>org.springdoc</groupId>
       <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-      <version>2.6.0</version>
+      <version>3.3.1</version>
     </dependency>
 
     <!-- WebP ImageIO support (TwelveMonkeys) -->
@@ -116,12 +118,12 @@
     <!-- Resilience4j — circuit breaker for worker calls -->
     <dependency>
       <groupId>io.github.resilience4j</groupId>
-      <artifactId>resilience4j-spring-boot3</artifactId>
-      <version>2.2.0</version>
+      <artifactId>resilience4j-spring-boot4</artifactId>
+      <version>2.4.0</version>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-aop</artifactId>
+      <artifactId>spring-boot-starter-aspectj</artifactId>
     </dependency>
 
     <!-- Micrometer Prometheus registry for /actuator/prometheus -->
@@ -139,8 +141,8 @@
     <!-- Sentry — error tracking -->
     <dependency>
       <groupId>io.sentry</groupId>
-      <artifactId>sentry-spring-boot-starter-jakarta</artifactId>
-      <version>7.14.0</version>
+      <artifactId>sentry-spring-boot-4-starter</artifactId>
+      <version>8.69.1</version>
     </dependency>
   </dependencies>
 

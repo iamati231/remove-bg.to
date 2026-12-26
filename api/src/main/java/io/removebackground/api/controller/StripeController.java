@@ -1,7 +1,7 @@
 package io.removebackground.api.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
@@ -67,7 +67,7 @@ public class StripeController {
 
     /** The account of the event's customer, for the record only: a failed lookup must not stop the event. */
     private String accountOf(JsonNode object) {
-        String customerId = object.path("customer").textValue();
+        String customerId = object.path("customer").stringValue(null);
         if (customerId == null) return null;
         try {
             return userRepository.findByStripeCustomerId(customerId).map(User::getId).orElse(null);
@@ -82,14 +82,14 @@ public class StripeController {
         switch (type) {
             // Only the former key checkout set a client_reference_id; its open sessions still arrive here.
             case "checkout.session.completed" -> billingService.completeCheckout(
-                    object.path("client_reference_id").textValue(),
-                    object.path("customer").textValue(),
-                    object.path("subscription").textValue());
+                    object.path("client_reference_id").stringValue(null),
+                    object.path("customer").stringValue(null),
+                    object.path("subscription").stringValue(null));
             case "customer.subscription.updated",
                  "customer.subscription.deleted",
                  "customer.subscription.pending_update_applied",
                  "customer.subscription.pending_update_expired" ->
-                    billingService.sync(object.path("id").textValue());
+                    billingService.sync(object.path("id").stringValue(null));
             default -> {
                 return false;
             }

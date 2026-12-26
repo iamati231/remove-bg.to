@@ -13,9 +13,9 @@ import io.removebackground.api.service.WorkerClient;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
@@ -78,10 +78,10 @@ class BillingTest {
     @Autowired
     private JwtUtil jwtUtil;
 
-    @MockBean
+    @MockitoBean
     private StripeGateway stripe;
 
-    @MockBean
+    @MockitoBean
     private WorkerClient workerClient;
 
     // ── End of a subscription ────────────────────────────────────────────────

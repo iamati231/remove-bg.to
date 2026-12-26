@@ -2,7 +2,7 @@ package io.removebackground.api.filter;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -35,7 +35,7 @@ class ApiV2RateLimitWiringTest {
     @LocalServerPort
     private int port;
 
-    @MockBean
+    @MockitoBean
     private StringRedisTemplate redis;
 
     @Test

@@ -3,8 +3,11 @@ package io.removebackground.api.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.converter.HttpMessageConverters;
+import org.springframework.http.converter.yaml.JacksonYamlHttpMessageConverter;
 import org.springframework.web.client.RestTemplate;
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 
 import java.time.Duration;
 import java.util.concurrent.PriorityBlockingQueue;
@@ -13,7 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Configuration
-public class AppConfig {
+public class AppConfig implements WebMvcConfigurer {
 
     @Value("${app.worker.timeout-seconds:120}")
     private int workerTimeoutSeconds;
@@ -26,11 +29,18 @@ public class AppConfig {
     @Value("${app.jobs.pool-size:4}")
     private int jobPoolSize;
 
+    /** The API speaks JSON. Spring would add YAML because the API docs bring a YAML library. */
+    @Override
+    public void configureMessageConverters(HttpMessageConverters.ServerBuilder builder) {
+        builder.configureMessageConvertersList(
+                converters -> converters.removeIf(c -> c instanceof JacksonYamlHttpMessageConverter));
+    }
+
     @Bean
     public RestTemplate restTemplate(RestTemplateBuilder builder) {
         return builder
-                .setConnectTimeout(Duration.ofSeconds(10))
-                .setReadTimeout(Duration.ofSeconds(workerTimeoutSeconds))
+                .connectTimeout(Duration.ofSeconds(10))
+                .readTimeout(Duration.ofSeconds(workerTimeoutSeconds))
                 .build();
     }
 
