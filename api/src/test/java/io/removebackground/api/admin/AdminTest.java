@@ -283,6 +283,25 @@ class AdminTest {
     }
 
     @Test
+    void thePanelSeesWhetherTheHdCreditIsUsed() throws Exception {
+        User used = account(User.Plan.FREE, null);
+        used.setHdCreditUsedAt(Instant.now());
+        users.save(used);
+        User usedLongAgo = account(User.Plan.FREE, null);
+        usedLongAgo.setHdCreditUsedAt(Instant.now().minus(40, ChronoUnit.DAYS));
+        users.save(usedLongAgo);
+        User admin = admin();
+
+        JsonNode before = body(as(admin, get("/api/v1/admin/users/" + used.getId())));
+        JsonNode renewed = body(as(admin, get("/api/v1/admin/users/" + usedLongAgo.getId())));
+        JsonNode after = body(as(admin, post("/api/v1/admin/users/" + used.getId() + "/reset-hd")));
+
+        assertThat(before.path("hdCreditAvailable").toString()).isEqualTo("false");
+        assertThat(renewed.path("hdCreditAvailable").toString()).isEqualTo("true");
+        assertThat(after.path("hdCreditAvailable").toString()).isEqualTo("true");
+    }
+
+    @Test
     void mailsCanBeSentAgain() throws Exception {
         when(mail.isEnabled()).thenReturn(true);
         when(mail.sendVerificationEmail(anyString(), anyString(), anyString(), anyBoolean())).thenReturn(true);
