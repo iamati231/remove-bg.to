@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Strips credentials from events and transactions before they leave for Sentry.
+ * Strips credentials and account names from events and transactions before they leave for Sentry.
  *
  * <p>{@code sendDefaultPii} is intentionally enabled (IP + request context for debugging),
  * but that also attaches the raw request headers and cookies — including the HttpOnly auth
@@ -31,6 +31,11 @@ public class SentryConfig {
     }
 
     private static <T extends SentryBaseEvent> T scrub(T event) {
+        // the username is the account's e-mail address; the IP address stays
+        var user = event.getUser();
+        if (user != null) {
+            user.setUsername(null);
+        }
         var request = event.getRequest();
         if (request != null) {
             request.setCookies(null);
