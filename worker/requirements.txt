@@ -1,6 +1,6 @@
-rembg[cpu]==2.0.73
+rembg[cpu]==2.0.98
 fastapi==0.168.5
 uvicorn[standard]==0.58.0
 python-multipart==0.0.32
-Pillow==12.1.0
+Pillow==13.0.0
 pillow-heif==0.21.0
