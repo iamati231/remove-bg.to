@@ -100,7 +100,7 @@ export function StatusPage() {
       </div>
 
       {/* Footer */}
-      <div className="flex items-center justify-between text-xs text-gray-400">
+      <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
         <span>
           {lastChecked && `${l.lastChecked}: ${lastChecked.toLocaleTimeString()}`}
         </span>

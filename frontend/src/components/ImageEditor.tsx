@@ -473,7 +473,7 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
 
       </div>
 
-      <p className="text-xs text-gray-400 text-center dark:text-gray-500">
+      <p className="text-xs text-gray-500 text-center dark:text-gray-400">
         {t('editor.hint')}
       </p>
     </div>

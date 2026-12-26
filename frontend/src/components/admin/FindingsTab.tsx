@@ -62,7 +62,7 @@ export function FindingsTab({ onOpen }: { onOpen: (userId: string) => void }) {
       <section className={card}>
         <h2 className={heading}>Laut Datenbank</h2>
         {loadError ? <p role="alert" className={errorBox}>{loadError}</p>
-          : local ? <List findings={local} onOpen={onOpen} /> : <p className="text-sm text-gray-500">Lädt…</p>}
+          : local ? <List findings={local} onOpen={onOpen} /> : <p className="text-sm text-gray-500 dark:text-gray-400">Lädt…</p>}
       </section>
       <section className={card}>
         <h2 className={heading}>Abgleich mit Stripe</h2>

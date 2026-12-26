@@ -1008,7 +1008,7 @@ export default function App() {
 
       </div>{/* flex-1 end */}
 
-      <footer className="mt-16 border-t border-gray-100 py-6 text-center text-xs text-gray-400 dark:border-gray-700 dark:text-gray-500">
+      <footer className="mt-16 border-t border-gray-100 py-6 text-center text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
         <p>{t('footer.notice')}</p>
         <p className="mt-2 flex items-center justify-center gap-3">
           <button onClick={() => navigate(`/${lang}/datenschutz`)} className="hover:text-gray-600 dark:hover:text-gray-300 hover:underline transition-colors">

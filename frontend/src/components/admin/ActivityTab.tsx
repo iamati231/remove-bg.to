@@ -33,7 +33,7 @@ export function ActivityTab({ emailOf, onOpen }: { emailOf: (userId: string) => 
   }, [])
 
   if (error) return <p role="alert" className={errorBox}>{error}</p>
-  if (!activity) return <p className="text-sm text-gray-500">Lädt…</p>
+  if (!activity) return <p className="text-sm text-gray-500 dark:text-gray-400">Lädt…</p>
 
   const days = [...new Set(activity.days.map(d => d.day))].sort().reverse()
   const images = (day: string, source: string) => activity.days.find(d => d.day === day && d.source === source)?.images ?? 0

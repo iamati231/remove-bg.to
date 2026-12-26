@@ -98,7 +98,7 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
         onClick={() => setOpen(v => !v)}
       >
         <span className="font-bold text-gray-800 dark:text-gray-100">Background Removal</span>
-        <svg className={`h-4 w-4 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <svg className={`h-4 w-4 text-gray-500 dark:text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
       </button>
@@ -112,8 +112,8 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
           >
             <span className="shrink-0 rounded bg-green-600 px-2.5 py-0.5 text-xs font-bold text-white tracking-wide">POST</span>
             <span className="font-mono text-sm text-gray-800 dark:text-gray-200 flex-1">/api/v2/remove-background</span>
-            <span className="text-xs text-gray-500 dark:text-gray-400 hidden sm:block">Remove the background of an image</span>
-            <svg className={`h-4 w-4 text-gray-400 transition-transform ${detailsOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <span className="text-xs text-gray-600 dark:text-gray-400 hidden sm:block">Remove the background of an image</span>
+            <svg className={`h-4 w-4 text-gray-500 dark:text-gray-400 transition-transform ${detailsOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
             </svg>
           </button>
@@ -149,7 +149,7 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
                   placeholder="Bearer rmbg_YOUR_KEY"
                   value={apiKeyInput}
                   onChange={e => setApiKeyInput(e.target.value)}
-                  className="w-full rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-1.5 text-xs font-mono focus:border-green-500 focus:outline-none dark:text-gray-200"
+                  className="w-full rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-1.5 text-xs font-mono placeholder-gray-500 focus:border-green-500 focus:outline-none dark:text-gray-200 dark:placeholder-gray-400"
                 />
               </div>
 
@@ -171,7 +171,7 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
                 ) : (
                   <input type="url" placeholder="https://example.com/photo.jpg"
                     value={urlInput} onChange={e => setUrlInput(e.target.value)}
-                    className="w-full rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-1.5 text-xs font-mono focus:border-green-500 focus:outline-none dark:text-gray-200" />
+                    className="w-full rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-1.5 text-xs font-mono placeholder-gray-500 focus:border-green-500 focus:outline-none dark:text-gray-200 dark:placeholder-gray-400" />
                 )}
               </div>
 
@@ -251,7 +251,7 @@ function SwaggerEndpoint({ t }: { t: (k: string) => string }) {
                 </div>
               ))}
             </div>
-            <p className="mt-2 text-xs text-gray-400 dark:text-gray-500">{t('api.paramEither')}</p>
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t('api.paramEither')}</p>
           </div>
 
           {/* Responses */}
@@ -717,7 +717,7 @@ export function ApiPage() {
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                 activeLang === lang
                   ? 'bg-indigo-600 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200'
               }`}
             >
               {lang}
@@ -743,7 +743,7 @@ export function ApiPage() {
         </div>
 
         {activeSubTab === 'url' && (
-          <p className="mb-3 text-xs text-gray-500 dark:text-gray-400 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg px-4 py-2.5">
+          <p className="mb-3 text-xs text-gray-600 dark:text-gray-400 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg px-4 py-2.5">
             {t('api.imageUrlNote')}
           </p>
         )}
@@ -838,7 +838,7 @@ function CodeBlock({
         <span className="text-xs font-semibold text-gray-600 dark:text-gray-400">{label}</span>
         <button
           onClick={() => onCopy(code, id)}
-          className="rounded-md px-2.5 py-1 text-xs font-medium text-gray-500 hover:bg-gray-200 dark:text-gray-400 dark:hover:bg-gray-700 transition-colors"
+          className="rounded-md px-2.5 py-1 text-xs font-medium text-gray-500 hover:bg-gray-200 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 transition-colors"
         >
           {copiedBlock === id ? t('api.copied') : t('api.copyKey')}
         </button>
