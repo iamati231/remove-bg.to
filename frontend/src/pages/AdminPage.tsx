@@ -223,7 +223,7 @@ export function AdminPage({ user }: Props) {
               className={`px-3 py-2 font-medium transition-colors ${
                 planFilter === p
                   ? 'bg-indigo-600 text-white'
-                  : 'bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700'
+                  : 'bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200'
               }`}
             >
               {p === 'ALL' ? 'Alle' : p}
