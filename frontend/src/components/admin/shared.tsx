@@ -42,5 +42,5 @@ export function Row({ label, children }: { label: string; children: React.ReactN
 export const card = 'rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800'
 export const heading = 'mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400'
 export const button = 'rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700'
-export const dangerButton = 'rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/20'
+export const dangerButton = 'rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 hover:text-red-700 disabled:opacity-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/20'
 export const errorBox = 'rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300'

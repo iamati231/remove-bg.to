@@ -30,7 +30,7 @@ export function SystemTab() {
   useEffect(load, [load])
 
   if (error) return <p role="alert" className={errorBox}>{error}</p>
-  if (!status) return <p className="text-sm text-gray-500">Lädt…</p>
+  if (!status) return <p className="text-sm text-gray-500 dark:text-gray-400">Lädt…</p>
 
   return (
     <div className="grid gap-4 md:grid-cols-2">

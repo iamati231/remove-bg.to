@@ -251,7 +251,7 @@ export function DetailPanel({ user, onClose, onUpdate, onRemoved, onBusy }: Prop
                   placeholder="Sperrgrund (optional)"
                   value={lockReason}
                   onChange={e => setLockReason(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs focus:border-indigo-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+                  className="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs placeholder-gray-500 focus:border-indigo-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:placeholder-gray-300"
                 />
                 <button
                   className={dangerButton}

@@ -163,7 +163,7 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
             value={email}
             onChange={e => setEmail(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleSubmit()}
-            className="w-full rounded-xl border border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800 px-4 py-2.5 text-sm text-gray-900 dark:text-white [@media(pointer:coarse)]:text-base placeholder-gray-500 focus:border-indigo-500 dark:focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            className="w-full rounded-xl border border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800 px-4 py-2.5 text-sm text-gray-900 dark:text-white [@media(pointer:coarse)]:text-base placeholder-gray-500 dark:placeholder-gray-400 focus:border-indigo-500 dark:focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
           />
           <div className="relative">
             <input
@@ -173,7 +173,7 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
               value={password}
               onChange={e => setPassword(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleSubmit()}
-              className="w-full rounded-xl border border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800 px-4 py-2.5 pr-10 text-sm text-gray-900 dark:text-white [@media(pointer:coarse)]:text-base placeholder-gray-500 focus:border-indigo-500 dark:focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="w-full rounded-xl border border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800 px-4 py-2.5 pr-10 text-sm text-gray-900 dark:text-white [@media(pointer:coarse)]:text-base placeholder-gray-500 dark:placeholder-gray-400 focus:border-indigo-500 dark:focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
             />
             <button
               type="button"
@@ -185,7 +185,7 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
             </button>
           </div>
           {tab === 'register' && (
-            <p className="text-xs text-gray-500">{t('auth.passwordHint')}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">{t('auth.passwordHint')}</p>
           )}
         </div>
 
@@ -196,7 +196,7 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
           {loading ? '…' : tab === 'login' ? t('auth.btnLogin') : t('auth.btnRegister')}
         </button>
 
-        <p className="mt-4 text-center text-xs text-gray-500">
+        <p className="mt-4 text-center text-xs text-gray-500 dark:text-gray-400">
           {tab === 'login' ? t('auth.switchToRegister') : t('auth.switchToLogin')}{' '}
           <button onClick={() => setTab(tab === 'login' ? 'register' : 'login')} className="text-indigo-600 dark:text-indigo-400 hover:underline">
             {tab === 'login' ? t('auth.tabRegister') : t('auth.tabLogin')}
@@ -204,7 +204,7 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
         </p>
         {tab === 'login' && onForgotPassword && (
           <p className="mt-2 text-center text-xs">
-            <button onClick={onForgotPassword} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 hover:underline transition-colors">
+            <button onClick={onForgotPassword} className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 hover:underline transition-colors">
               {t('auth.forgotPassword')}
             </button>
           </p>

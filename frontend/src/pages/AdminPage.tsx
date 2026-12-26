@@ -15,7 +15,7 @@ function StatCard({ label, value, sub, color }: { label: string; value: string |
     <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
       <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{label}</p>
       <p className={`mt-1 text-2xl font-bold ${color ?? 'text-gray-900 dark:text-white'}`}>{value}</p>
-      {sub && <p className="mt-0.5 text-xs text-gray-400">{sub}</p>}
+      {sub && <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{sub}</p>}
     </div>
   )
 }
@@ -39,7 +39,7 @@ function SortTh({ label, sk, current, dir, onSort }: {
     >
       <span className="flex items-center gap-1">
         {label}
-        <span className={`text-[10px] ${active ? 'text-indigo-500' : 'text-gray-300 dark:text-gray-600'}`}>
+        <span className={`text-[10px] ${active ? 'text-indigo-500' : 'text-gray-500'}`}>
           {active && dir === 'asc' ? '▲' : active && dir === 'desc' ? '▼' : '⇅'}
         </span>
       </span>
@@ -192,7 +192,7 @@ export function AdminPage({ user }: Props) {
         <StatCard label="Nutzer gesamt"    value={stats.total} />
         <StatCard label="Free"             value={stats.free}    color="text-gray-700 dark:text-gray-300" />
         <StatCard label="Starter"          value={stats.starter} color="text-blue-600 dark:text-blue-400" />
-        <StatCard label="Pro"              value={stats.pro}     color="text-yellow-600 dark:text-yellow-400" />
+        <StatCard label="Pro"              value={stats.pro}     color="text-yellow-700 dark:text-yellow-400" />
         <StatCard label="Monatliche Nutzung" value={stats.usage} sub="Bilder gesamt" />
         <StatCard label="Aktive Abos"      value={stats.withSub} color="text-green-600 dark:text-green-400" />
         <StatCard label="Fast am Limit"    value={stats.nearLimit} color={stats.nearLimit > 0 ? 'text-red-500' : 'text-gray-900 dark:text-white'} sub="≥ 90 %" />
@@ -202,7 +202,7 @@ export function AdminPage({ user }: Props) {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {/* Search */}
         <div className="relative flex-1 min-w-[200px]">
-          <svg className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <svg className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           <input
@@ -210,7 +210,7 @@ export function AdminPage({ user }: Props) {
             placeholder="E-Mail, Name suchen…"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-xs text-gray-800 placeholder-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:placeholder-gray-500"
+            className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-xs text-gray-800 placeholder-gray-500 focus:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-400 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:placeholder-gray-400"
           />
         </div>
 
@@ -223,7 +223,7 @@ export function AdminPage({ user }: Props) {
               className={`px-3 py-2 font-medium transition-colors ${
                 planFilter === p
                   ? 'bg-indigo-600 text-white'
-                  : 'bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700'
+                  : 'bg-white text-gray-600 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200'
               }`}
             >
               {p === 'ALL' ? 'Alle' : p}
@@ -231,7 +231,7 @@ export function AdminPage({ user }: Props) {
           ))}
         </div>
 
-        <span className="ml-auto text-xs text-gray-400">{filtered.length} Nutzer</span>
+        <span className="ml-auto text-xs text-gray-500 dark:text-gray-400">{filtered.length} Nutzer</span>
       </div>
 
       {/* Main area: table + detail panel */}
@@ -241,7 +241,7 @@ export function AdminPage({ user }: Props) {
         <div className="min-w-0 flex-1 overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
           {loading ? (
             <div className="flex items-center justify-center py-16">
-              <svg className="h-6 w-6 animate-spin text-indigo-500" viewBox="0 0 24 24" fill="none">
+              <svg className="h-6 w-6 animate-spin text-indigo-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
               </svg>
@@ -263,7 +263,7 @@ export function AdminPage({ user }: Props) {
               <tbody>
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-sm text-gray-400">
+                    <td colSpan={8} className="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
                       Keine Nutzer gefunden.
                     </td>
                   </tr>
@@ -302,14 +302,14 @@ export function AdminPage({ user }: Props) {
                         <div className="h-1.5 w-full rounded-full bg-gray-200 dark:bg-gray-700">
                           <div className={`h-1.5 rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
                         </div>
-                        <span className="text-[10px] text-gray-400">{usedTotal} / {u.monthlyLimit}</span>
+                        <span className="text-[10px] text-gray-600 dark:text-gray-400">{usedTotal} / {u.monthlyLimit}</span>
                       </td>
                       {/* Credits */}
                       <td className="px-3 py-2.5 text-xs text-gray-600 dark:text-gray-400">{u.monthlyRemaining}</td>
                       {/* Registriert */}
-                      <td className="px-3 py-2.5 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{fmt(u.registeredAt)}</td>
+                      <td className="px-3 py-2.5 text-xs text-gray-600 dark:text-gray-400 whitespace-nowrap">{fmt(u.registeredAt)}</td>
                       {/* Letzter Login */}
-                      <td className="px-3 py-2.5 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{fmt(u.lastLoginAt)}</td>
+                      <td className="px-3 py-2.5 text-xs text-gray-600 dark:text-gray-400 whitespace-nowrap">{fmt(u.lastLoginAt)}</td>
                       {/* Status */}
                       <td className="px-3 py-2.5">
                         <div className="flex flex-wrap gap-1">

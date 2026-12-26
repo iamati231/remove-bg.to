@@ -73,12 +73,12 @@ export function BeforeAfterSlider({ originalSrc, processedSrc, background }: Pro
 
       {/* Labels */}
       {sliderPos > 12 && (
-        <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/50 px-1.5 py-0.5 text-xs text-white">
+        <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/60 px-1.5 py-0.5 text-xs text-white">
           {t('slider.original')}
         </span>
       )}
       {sliderPos < 88 && (
-        <span className="pointer-events-none absolute right-2 top-2 rounded bg-black/50 px-1.5 py-0.5 text-xs text-white">
+        <span className="pointer-events-none absolute right-2 top-2 rounded bg-black/60 px-1.5 py-0.5 text-xs text-white">
           {t('slider.result')}
         </span>
       )}

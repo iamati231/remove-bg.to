@@ -334,19 +334,19 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
         <div className="flex w-full rounded-lg border border-gray-200 overflow-hidden text-xs dark:border-gray-600 sm:w-auto">
           <button
             onClick={() => setBrushMode('erase')}
-            className={`min-h-11 flex-auto px-2.5 py-1.5 font-medium transition-colors sm:min-h-0 ${brushMode === 'erase' ? 'bg-rose-500 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
+            className={`min-h-11 flex-auto px-2.5 py-1.5 font-medium transition-colors sm:min-h-0 ${brushMode === 'erase' ? 'bg-rose-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
           >
             {t('editor.erase')}
           </button>
           <button
             onClick={() => setBrushMode('restore')}
-            className={`min-h-11 flex-auto px-2.5 py-1.5 font-medium transition-colors sm:min-h-0 border-l border-gray-200 dark:border-gray-600 ${brushMode === 'restore' ? 'bg-emerald-500 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
+            className={`min-h-11 flex-auto px-2.5 py-1.5 font-medium transition-colors sm:min-h-0 border-l border-gray-200 dark:border-gray-600 ${brushMode === 'restore' ? 'bg-emerald-700 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
           >
             {t('editor.restore')}
           </button>
           <button
             onClick={() => setBrushMode('pan')}
-            className={`min-h-11 flex-auto px-2.5 py-1.5 font-medium transition-colors sm:min-h-0 border-l border-gray-200 dark:border-gray-600 ${brushMode === 'pan' ? 'bg-blue-500 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
+            className={`min-h-11 flex-auto px-2.5 py-1.5 font-medium transition-colors sm:min-h-0 border-l border-gray-200 dark:border-gray-600 ${brushMode === 'pan' ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'}`}
           >
             {t('editor.pan')}
           </button>
@@ -473,7 +473,7 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
 
       </div>
 
-      <p className="text-xs text-gray-400 text-center dark:text-gray-500">
+      <p className="text-xs text-gray-500 text-center dark:text-gray-400">
         {t('editor.hint')}
       </p>
     </div>
