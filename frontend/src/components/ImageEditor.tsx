@@ -3,6 +3,15 @@ import { useTranslation } from 'react-i18next'
 
 type BrushMode = 'erase' | 'restore' | 'pan'
 
+// Undo keeps whole-canvas snapshots: up to 20 at 2500×2500 px. Larger images keep fewer
+// steps, so the memory needed does not grow with them.
+const UNDO_BUDGET_BYTES = 20 * 2500 * 2500 * 4
+
+// The brush size is in image pixels. Past 2500 px on the long side it grows with the image,
+// so that in the fitted view a stroke stays as wide on screen.
+const brushScale = (canvas: HTMLCanvasElement | null) =>
+  canvas ? Math.max(1, Math.max(canvas.width, canvas.height) / 2500) : 1
+
 interface Props {
   resultUrl: string
   originalSrc: string
@@ -39,6 +48,8 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
   const sourceDataRef = useRef<ImageData | null>(null)
   const undoStack = useRef<ImageData[]>([])
   const redoStack = useRef<ImageData[]>([])
+  // True until the running stroke has saved the canvas it started from.
+  const undoPending = useRef(false)
   // The one pointer (mouse, pen or finger) that is painting or panning; others are ignored.
   const activePointer = useRef<number | null>(null)
   const lastPoint = useRef<{ x: number; y: number } | null>(null)
@@ -102,6 +113,8 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
       if (!ctx) return
       ctx.drawImage(img, 0, 0, offscreen.width, offscreen.height)
       sourceDataRef.current = ctx.getImageData(0, 0, offscreen.width, offscreen.height)
+      originalDataRef.current = null // only the fallback until the upload was read
+      offscreen.width = offscreen.height = 0 // iOS counts a canvas until it is collected
     }
     img.src = originalSrc
   }, [originalSrc, loaded])
@@ -121,7 +134,8 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
     if (!canvas) return
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     if (!ctx) return
-    undoStack.current = [...undoStack.current.slice(-19), ctx.getImageData(0, 0, canvas.width, canvas.height)]
+    const steps = Math.max(1, Math.min(20, Math.floor(UNDO_BUDGET_BYTES / (canvas.width * canvas.height * 4))))
+    undoStack.current = [...undoStack.current, ctx.getImageData(0, 0, canvas.width, canvas.height)].slice(-steps)
     redoStack.current = []
     setCanUndo(true)
     setCanRedo(false)
@@ -133,7 +147,7 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
     if (!canvas) return
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     if (!ctx) return
-    const r = brushSizeRef.current
+    const r = Math.round(brushSizeRef.current * brushScale(canvas))
     const ax = Math.floor(from.x), ay = Math.floor(from.y)
     const dx = Math.floor(to.x) - ax, dy = Math.floor(to.y) - ay
     const cw = canvas.width
@@ -142,6 +156,11 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
     const w = Math.min(Math.max(ax, ax + dx) + r + 1, cw) - ox
     const h = Math.min(Math.max(ay, ay + dy) + r + 1, canvas.height) - oy
     if (w <= 0 || h <= 0) return
+    // Saved only once the brush reaches the image, so a click beside it costs no undo step.
+    if (undoPending.current) {
+      pushUndo() // first: if it throws, the flag stays set and no pixel changes
+      undoPending.current = false
+    }
     const patch = ctx.getImageData(ox, oy, w, h)
     const length2 = dx * dx + dy * dy
     const mode = brushModeRef.current
@@ -170,10 +189,11 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
       }
     }
     ctx.putImageData(patch, ox, oy)
-  }, [])
+  }, [pushUndo])
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     e.preventDefault()
+    if (!loaded) return // the canvas is still blank; a stroke now would have no undo step
     if (activePointer.current !== null) return // a second finger neither paints nor pans
     if (brushModeRef.current === 'pan' || e.button === 1) {
       activePointer.current = e.pointerId
@@ -182,10 +202,10 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
     }
     if (e.button !== 0) return
     activePointer.current = e.pointerId
-    pushUndo()
+    undoPending.current = true
     lastPoint.current = toCanvasCoords(e.clientX, e.clientY)
     if (lastPoint.current) paintLine(lastPoint.current, lastPoint.current)
-  }, [pushUndo, toCanvasCoords, paintLine])
+  }, [loaded, toCanvasCoords, paintLine])
 
   const handlePointerMove = useCallback((e: React.PointerEvent) => {
     if (e.pointerId !== activePointer.current) return
@@ -299,12 +319,12 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
   // Round brush cursor sized to match the brush footprint on screen
   const cursor = useMemo(() => {
     if (brushMode === 'pan') return 'grab'
-    const r = Math.min(Math.max(Math.round(brushSize * zoom), 4), 80)
+    const r = Math.min(Math.max(Math.round(brushSize * brushScale(canvasRef.current) * zoom), 4), 80)
     const size = r * 2 + 4
     const c = r + 2
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="rgba(0,0,0,0.5)" stroke-width="2.5"/><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="white" stroke-width="1.5"/></svg>`
     return `url('data:image/svg+xml;charset=utf8,${encodeURIComponent(svg)}') ${c} ${c}, crosshair`
-  }, [brushMode, brushSize, zoom])
+  }, [brushMode, brushSize, zoom, loaded]) // loaded: the canvas has its real size from then on
 
   return (
     <div className="flex flex-col gap-2">
@@ -371,8 +391,8 @@ export function ImageEditor({ resultUrl, originalSrc, onExport }: Props) {
           ↪ {t('editor.redo')}
         </button>
         <button
-          onClick={handleExport}
-          className="ml-auto min-h-11 px-3 py-1.5 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-medium sm:min-h-0"
+          onClick={handleExport} disabled={!loaded} // before that the canvas is blank
+          className="ml-auto min-h-11 px-3 py-1.5 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-medium sm:min-h-0 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {t('editor.apply')}
         </button>

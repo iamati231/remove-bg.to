@@ -96,13 +96,13 @@ services:
       replicas: ${WORKER_REPLICAS:-1}
       resources:
         limits:
-          # birefnet-general with MAX_DIM_PRO=2500 uses ~3-4 GB on CPU.
-          # Raise to 4g for GPU servers with larger MAX_DIM_PRO.
+          # isnet-general-use at MAX_DIM_PRO=4096 peaked at about 3 GB in local tests.
+          # birefnet-general needs far more (see README).
           memory: 5500m
     environment:
       - MODEL_NAME=${WORKER_MODEL:-isnet-general-use}
       - WORKER_SECRET=${WORKER_SECRET}
-      - MAX_DIM_PRO=${MAX_DIM_PRO:-2500}
+      - MAX_DIM_PRO=${MAX_DIM_PRO:-4096}
       - MAX_DIM_FREE=${MAX_DIM_FREE:-1500}
     volumes:
       - model_cache:/root/.u2net
