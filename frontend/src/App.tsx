@@ -202,6 +202,7 @@ export default function App() {
   const [job, setJob] = useState<Job | null>(null)
   const [appState, setAppState] = useState<AppState>('idle')
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [unreadableFiles, setUnreadableFiles] = useState<string[]>([])
   const [urlInput, setUrlInput] = useState('')
   const [editedImages, setEditedImages] = useState<Record<string, string>>({})
   const [backgrounds, setBackgrounds] = useState<Record<string, string>>({})
@@ -256,15 +257,15 @@ export default function App() {
         normalized.push(result.value)
       } else {
         Sentry.captureException(result.reason)
-        unreadable.push(t('dropzone.errorUnreadable', { name: files[i].name }))
+        unreadable.push(files[i].name)
       }
     })
-    setSubmitError(unreadable.join(' ') || null)
+    setUnreadableFiles(unreadable)
     setLocalFiles((prev) => [
       ...prev,
       ...normalized.map((f) => ({ file: f, preview: URL.createObjectURL(f) })),
     ].slice(0, maxFilesPerJob))
-  }, [maxFilesPerJob, t])
+  }, [maxFilesPerJob])
 
   // Ctrl+V paste support
   useEffect(() => {
@@ -383,6 +384,7 @@ export default function App() {
     setJob(null)
     setAppState('idle')
     setSubmitError(null)
+    setUnreadableFiles([])
     setEditedImages({})
     setBackgrounds({})
     setUploadProgress(null)
@@ -853,6 +855,7 @@ export default function App() {
             <div ref={dropzoneRef} className="mb-6">
               <DropZone
                 onFiles={handleFiles}
+                unreadableFiles={unreadableFiles}
                 currentCount={localFiles.length}
                 maxFilesAllowed={maxFilesPerJob}
                 maxSizeMb={maxSizeMb}
