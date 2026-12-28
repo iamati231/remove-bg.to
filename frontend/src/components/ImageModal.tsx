@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import * as Sentry from '@sentry/react'
 import { BeforeAfterSlider } from './BeforeAfterSlider'
 import { BackgroundPicker } from './BackgroundPicker'
 import { ImageEditor } from './ImageEditor'
@@ -59,6 +60,9 @@ export function ImageModal({
       a.download = `${filename}.${ext}`
       a.click()
       URL.revokeObjectURL(url)
+    } catch (e) {
+      Sentry.captureException(e)
+      alert(t('filePreview.downloadFailed'))
     } finally {
       setDownloading(false)
     }

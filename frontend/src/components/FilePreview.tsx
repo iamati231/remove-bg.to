@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import * as Sentry from '@sentry/react'
 import { StatusBadge } from './StatusBadge'
 import { ImageModal } from './ImageModal'
 import { ResultImage } from './ResultImage'
@@ -93,6 +94,9 @@ export function FilePreview({
       a.click()
       URL.revokeObjectURL(url)
       trackEvent('image_download', { format: outputFormat, hd: false })
+    } catch (e) {
+      Sentry.captureException(e)
+      alert(t('filePreview.downloadFailed'))
     } finally {
       setDownloadingIndex(null)
     }
