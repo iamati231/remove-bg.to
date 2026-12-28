@@ -812,23 +812,24 @@ export default function App() {
       {/* Upgrade banner for FREE users with files */}
       {isMainPage && user && user.plan === 'FREE' && localFiles.length > 0 && (
         <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
-          <div className="flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 dark:bg-indigo-900/20 dark:border-indigo-700">
+          <div className="flex flex-col gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 dark:bg-indigo-900/20 dark:border-indigo-700 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div>
               <p className="text-sm font-medium text-indigo-800 dark:text-indigo-300">{t('auth.upgradeTitle')}</p>
               <p className="text-xs text-indigo-600 dark:text-indigo-400">{t('auth.upgradeSubtitle')}</p>
             </div>
-            <div className="flex gap-2 ml-4 shrink-0">
+            {/* On phones the buttons sit below the text and wrap if both do not fit in one row. */}
+            <div className="flex flex-wrap gap-2 sm:shrink-0">
               <button
                 onClick={() => handleUpgrade('STARTER')}
                 disabled={checkoutLoading !== null}
-                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors"
+                className="grow rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors sm:grow-0"
               >
                 {checkoutLoading === 'STARTER' ? '…' : t('auth.upgradeBtnStarter')}
               </button>
               <button
                 onClick={() => handleUpgrade('PRO')}
                 disabled={checkoutLoading !== null}
-                className="rounded-lg bg-yellow-500 px-3 py-1.5 text-xs font-semibold text-gray-900 hover:bg-yellow-600 disabled:opacity-60 transition-colors"
+                className="grow rounded-lg bg-yellow-500 px-3 py-1.5 text-xs font-semibold text-gray-900 hover:bg-yellow-600 disabled:opacity-60 transition-colors sm:grow-0"
               >
                 {checkoutLoading === 'PRO' ? '…' : t('auth.upgradeBtnPro')}
               </button>
