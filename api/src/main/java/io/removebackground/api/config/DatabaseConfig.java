@@ -1,5 +1,6 @@
 package io.removebackground.api.config;
 
+import com.zaxxer.hikari.HikariDataSource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.jdbc.DataSourceBuilder;
@@ -33,10 +34,16 @@ public class DatabaseConfig {
         Files.createDirectories(dir);
         String url = "jdbc:sqlite:" + dir.toAbsolutePath() + "/apikeys.db";
         log.info("SQLite database: {}", url);
-        DataSource ds = DataSourceBuilder.create()
+        HikariDataSource ds = DataSourceBuilder.create()
+                .type(HikariDataSource.class)
                 .url(url)
                 .driverClassName("org.sqlite.JDBC")
                 .build();
+        // SQLite takes one writer at a time, so everything queues for this one connection. Keep
+        // password hashing, mail and HTTP calls outside transactions, and never ask for a second
+        // connection inside one.
+        // shortcut: reads queue too; give them a pool of their own if requests start to wait.
+        ds.setMaximumPoolSize(1);
         migrate(ds);
         return ds;
     }

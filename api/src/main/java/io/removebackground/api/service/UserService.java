@@ -11,6 +11,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -29,6 +30,9 @@ public class UserService implements UserDetailsService {
     private final JwtUtil jwtUtil;
     private final EmailService emailService;
     private final ApiKeyService apiKeyService;
+    // For the methods that hash passwords or send mail: both happen outside the transaction,
+    // which holds the only connection.
+    private final TransactionTemplate transaction;
 
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
@@ -44,22 +48,23 @@ public class UserService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));
     }
 
-    @Transactional
     public String register(String email, String rawPassword, String lang) {
         String lower = email.toLowerCase().trim();
-        if (userRepository.findByEmailIgnoreCase(lower).isPresent()) {
-            throw new IllegalArgumentException("EMAIL_ALREADY_REGISTERED");
-        }
-        validatePasswordStrength(rawPassword);
-        User user = new User(lower, passwordEncoder.encode(rawPassword));
-
-        // Email verification
         String token = generateSecureToken();
-        user.setVerificationToken(token);
-        user.setVerificationTokenExpiry(Instant.now().plus(1, java.time.temporal.ChronoUnit.HOURS));
-        user.setEmailVerified(!emailService.isEnabled()); // auto-verify if no mail configured
+        requireFreeAddress(lower);
+        validatePasswordStrength(rawPassword);
+        String passwordHash = passwordEncoder.encode(rawPassword);
+        transaction.executeWithoutResult(status -> {
+            requireFreeAddress(lower); // another registration may have come first
+            User user = new User(lower, passwordHash);
 
-        userRepository.save(user);
+            // Email verification
+            user.setVerificationToken(token);
+            user.setVerificationTokenExpiry(Instant.now().plus(1, java.time.temporal.ChronoUnit.HOURS));
+            user.setEmailVerified(!emailService.isEnabled()); // auto-verify if no mail configured
+
+            userRepository.save(user);
+        });
 
         if (emailService.isEnabled()) {
             emailService.sendVerificationEmail(lower, token, lang != null ? lang : "de", true);
@@ -68,22 +73,27 @@ public class UserService implements UserDetailsService {
         return jwtUtil.generate(lower);
     }
 
-    @Transactional
     public String login(String email, String password) {
-        User user = userRepository.findByEmailIgnoreCase(email.toLowerCase().trim())
+        User found = userRepository.findByEmailIgnoreCase(email.toLowerCase().trim())
+                .filter(u -> u.getDeletedAt() == null)
                 .orElseThrow(() -> new IllegalArgumentException("INVALID_CREDENTIALS"));
-        if (user.getDeletedAt() != null) {
+        String id = found.getId();
+        String checkedHash = found.getPasswordHash();
+        if (!passwordEncoder.matches(password, checkedHash)) {
             throw new IllegalArgumentException("INVALID_CREDENTIALS");
         }
-        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
-            throw new IllegalArgumentException("INVALID_CREDENTIALS");
-        }
-        if (user.isLocked()) {
-            throw new IllegalArgumentException("ACCOUNT_LOCKED");
-        }
-        user.setLastLoginAt(Instant.now());
-        userRepository.save(user);
-        return jwtUtil.generate(user.getEmail());
+        return transaction.execute(status -> {
+            // Read again: the account may have changed while the password was checked.
+            User user = userRepository.findById(id)
+                    .filter(u -> u.getDeletedAt() == null && checkedHash.equals(u.getPasswordHash()))
+                    .orElseThrow(() -> new IllegalArgumentException("INVALID_CREDENTIALS"));
+            if (user.isLocked()) {
+                throw new IllegalArgumentException("ACCOUNT_LOCKED");
+            }
+            user.setLastLoginAt(Instant.now());
+            userRepository.save(user);
+            return jwtUtil.generate(user.getEmail());
+        });
     }
 
     @Transactional(readOnly = true)
@@ -107,29 +117,39 @@ public class UserService implements UserDetailsService {
     }
 
     /** Returns whether the address has what it needs: verified already, or a mail on its way. */
-    @Transactional
     public boolean resendVerification(String email, String lang) {
-        User user = userRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new IllegalArgumentException("USER_NOT_FOUND"));
-        if (user.isEmailVerified()) return true;
         String token = generateSecureToken();
-        user.setVerificationToken(token);
-        user.setVerificationTokenExpiry(Instant.now().plus(1, java.time.temporal.ChronoUnit.HOURS));
-        userRepository.save(user);
-        return emailService.sendVerificationEmail(email, token, lang != null ? lang : "de", false);
+        boolean verified = transaction.execute(status -> {
+            User user = userRepository.findByEmailIgnoreCase(email)
+                    .orElseThrow(() -> new IllegalArgumentException("USER_NOT_FOUND"));
+            if (user.isEmailVerified()) return true;
+            user.setVerificationToken(token);
+            user.setVerificationTokenExpiry(Instant.now().plus(1, java.time.temporal.ChronoUnit.HOURS));
+            userRepository.save(user);
+            return false;
+        });
+        return verified || emailService.sendVerificationEmail(email, token, lang != null ? lang : "de", false);
     }
 
-    @Transactional
     public void changePassword(String email, String currentPassword, String newPassword) {
-        User user = userRepository.findByEmailIgnoreCase(email)
+        User found = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new IllegalArgumentException("USER_NOT_FOUND"));
-        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+        String id = found.getId();
+        String checkedHash = found.getPasswordHash();
+        if (!passwordEncoder.matches(currentPassword, checkedHash)) {
             throw new IllegalArgumentException("WRONG_PASSWORD");
         }
         validatePasswordStrength(newPassword);
-        user.setPasswordHash(passwordEncoder.encode(newPassword));
-        user.setTokensValidAfter(Instant.now());
-        userRepository.save(user);
+        String passwordHash = passwordEncoder.encode(newPassword);
+        transaction.executeWithoutResult(status -> {
+            // Read again: the account may have changed while the passwords were hashed.
+            User user = userRepository.findById(id)
+                    .filter(u -> u.getDeletedAt() == null && !u.isLocked() && checkedHash.equals(u.getPasswordHash()))
+                    .orElseThrow(() -> new IllegalArgumentException("WRONG_PASSWORD"));
+            user.setPasswordHash(passwordHash);
+            user.setTokensValidAfter(Instant.now());
+            userRepository.save(user);
+        });
         log.info("Password changed for {}", email);
     }
 
@@ -203,27 +223,30 @@ public class UserService implements UserDetailsService {
     }
 
     /** Returns whether a mail went out. The public endpoint must not tell: it would reveal who has an account. */
-    @Transactional
     public boolean forgotPassword(String email, String lang) {
-        return userRepository.findByEmailIgnoreCase(email.toLowerCase().trim()).map(user -> {
-            String token = generateSecureToken();
-            user.setResetPasswordToken(token);
-            user.setResetPasswordTokenExpiry(Instant.now().plus(1, java.time.temporal.ChronoUnit.HOURS));
-            userRepository.save(user);
-            boolean sent = emailService.sendPasswordResetEmail(email, token, lang != null ? lang : "de");
-            log.info("Password reset requested for {}", email);
-            return sent;
-        }).orElse(false);
+        String token = generateSecureToken();
+        boolean known = transaction.execute(status ->
+                userRepository.findByEmailIgnoreCase(email.toLowerCase().trim()).map(user -> {
+                    user.setResetPasswordToken(token);
+                    user.setResetPasswordTokenExpiry(Instant.now().plus(1, java.time.temporal.ChronoUnit.HOURS));
+                    userRepository.save(user);
+                    return true;
+                }).orElse(false));
+        if (!known) return false;
+        boolean sent = emailService.sendPasswordResetEmail(email, token, lang != null ? lang : "de");
+        log.info("Password reset requested for {}", email);
+        return sent;
     }
 
-    @Transactional
     public boolean resetPassword(String token, String newPassword) {
         validatePasswordStrength(newPassword);
-        return userRepository.findByResetPasswordToken(token)
-                .filter(u -> u.getResetPasswordTokenExpiry() != null
-                             && u.getResetPasswordTokenExpiry().isAfter(Instant.now()))
+        // No hashing for a token that is unknown or expired.
+        if (findResettable(token).isEmpty()) return false;
+        String passwordHash = passwordEncoder.encode(newPassword);
+        // Looked up again, so that a token works once.
+        return transaction.execute(status -> findResettable(token)
                 .map(u -> {
-                    u.setPasswordHash(passwordEncoder.encode(newPassword));
+                    u.setPasswordHash(passwordHash);
                     u.setResetPasswordToken(null);
                     u.setResetPasswordTokenExpiry(null);
                     u.setTokensValidAfter(Instant.now());
@@ -231,7 +254,19 @@ public class UserService implements UserDetailsService {
                     log.info("Password reset successful for {}", u.getEmail());
                     return true;
                 })
-                .orElse(false);
+                .orElse(false));
+    }
+
+    private Optional<User> findResettable(String token) {
+        return userRepository.findByResetPasswordToken(token)
+                .filter(u -> u.getResetPasswordTokenExpiry() != null
+                             && u.getResetPasswordTokenExpiry().isAfter(Instant.now()));
+    }
+
+    private void requireFreeAddress(String email) {
+        if (userRepository.findByEmailIgnoreCase(email).isPresent()) {
+            throw new IllegalArgumentException("EMAIL_ALREADY_REGISTERED");
+        }
     }
 
     /**
