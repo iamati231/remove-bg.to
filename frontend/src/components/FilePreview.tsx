@@ -117,8 +117,12 @@ export function FilePreview({
       onHdCreditUsed?.()
     } catch (e) {
       const msg = e instanceof Error ? e.message : ''
-      if (msg === 'hd_credit_exhausted') alert(t('filePreview.hdCreditExhausted'))
-      else alert(t('filePreview.hdDownloadFailed'))
+      if (msg === 'hd_credit_exhausted') {
+        alert(t('filePreview.hdCreditExhausted'))
+      } else {
+        Sentry.captureException(e)
+        alert(t('filePreview.hdDownloadFailed'))
+      }
     } finally {
       setHdDownloading(null)
     }
