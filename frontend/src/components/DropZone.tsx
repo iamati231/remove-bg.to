@@ -38,18 +38,21 @@ export function DropZone({ onFiles, disabled, currentCount = 0, maxFilesAllowed 
     onDrop,
     accept: ACCEPTED_TYPES,
     maxFiles: remaining,
+    // With one slot left, the phone's photo picker offers a single photo.
+    multiple: remaining > 1,
     maxSize: maxSizeBytes,
     disabled: disabled || remaining <= 0,
   })
 
-  const rejected = fileRejections.flatMap((r) =>
+  // Too many files are rejected one by one with the same text, so show each line once.
+  const rejected = new Set(fileRejections.flatMap((r) =>
     r.errors.map((e) => {
       if (e.code === 'file-too-large') return t('dropzone.errorTooLarge', { name: r.file.name, maxMb: maxSizeMb })
       if (e.code === 'file-invalid-type') return t('dropzone.errorInvalidType', { name: r.file.name })
-      if (e.code === 'too-many-files') return t('dropzone.errorTooMany', { max: maxFilesAllowed })
+      if (e.code === 'too-many-files') return t('dropzone.errorTooMany', { count: maxFilesAllowed })
       return e.message
     }),
-  )
+  ))
   const errors = [...rejected, ...unreadableFiles.map((name) => t('dropzone.errorUnreadable', { name }))]
 
   return (
