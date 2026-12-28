@@ -33,6 +33,7 @@ import { compositeAndExport, getExtension } from './utils/imageUtils'
 import type { OutputFormat } from './utils/imageUtils'
 import type { Job, LocalFile } from './types'
 import heic2any from 'heic2any'
+import * as Sentry from '@sentry/react'
 
 type AppState = 'idle' | 'submitting' | 'processing' | 'done'
 
@@ -201,6 +202,7 @@ export default function App() {
   const [job, setJob] = useState<Job | null>(null)
   const [appState, setAppState] = useState<AppState>('idle')
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [unreadableFiles, setUnreadableFiles] = useState<string[]>([])
   const [urlInput, setUrlInput] = useState('')
   const [editedImages, setEditedImages] = useState<Record<string, string>>({})
   const [backgrounds, setBackgrounds] = useState<Record<string, string>>({})
@@ -237,13 +239,28 @@ export default function App() {
       a.download = 'ergebnisse.zip'
       a.click()
       URL.revokeObjectURL(url)
+    } catch (e) {
+      Sentry.captureException(e)
+      alert(t('filePreview.downloadFailed'))
     } finally {
       setZipLoading(false)
     }
-  }, [job, editedImages, backgrounds, outputFormat])
+  }, [job, editedImages, backgrounds, outputFormat, t])
 
   const handleFiles = useCallback(async (files: File[]) => {
-    const normalized = await Promise.all(files.map(normalizeFile))
+    // Settled one by one, so a file that cannot be converted does not drop the others.
+    const results = await Promise.allSettled(files.map(normalizeFile))
+    const normalized: File[] = []
+    const unreadable: string[] = []
+    results.forEach((result, i) => {
+      if (result.status === 'fulfilled') {
+        normalized.push(result.value)
+      } else {
+        Sentry.captureException(result.reason)
+        unreadable.push(files[i].name)
+      }
+    })
+    setUnreadableFiles(unreadable)
     setLocalFiles((prev) => [
       ...prev,
       ...normalized.map((f) => ({ file: f, preview: URL.createObjectURL(f) })),
@@ -367,6 +384,7 @@ export default function App() {
     setJob(null)
     setAppState('idle')
     setSubmitError(null)
+    setUnreadableFiles([])
     setEditedImages({})
     setBackgrounds({})
     setUploadProgress(null)
@@ -837,6 +855,7 @@ export default function App() {
             <div ref={dropzoneRef} className="mb-6">
               <DropZone
                 onFiles={handleFiles}
+                unreadableFiles={unreadableFiles}
                 currentCount={localFiles.length}
                 maxFilesAllowed={maxFilesPerJob}
                 maxSizeMb={maxSizeMb}

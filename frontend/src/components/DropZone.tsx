@@ -20,9 +20,11 @@ interface Props {
   maxFilesAllowed?: number
   maxSizeMb?: number
   onLimitReached?: () => void
+  /** Picked files that passed the checks here but could not be converted afterwards. */
+  unreadableFiles?: string[]
 }
 
-export function DropZone({ onFiles, disabled, currentCount = 0, maxFilesAllowed = DEFAULT_MAX_FILES, maxSizeMb = DEFAULT_MAX_SIZE_MB, onLimitReached }: Props) {
+export function DropZone({ onFiles, disabled, currentCount = 0, maxFilesAllowed = DEFAULT_MAX_FILES, maxSizeMb = DEFAULT_MAX_SIZE_MB, onLimitReached, unreadableFiles = [] }: Props) {
   const { t } = useTranslation()
   const maxSizeBytes = maxSizeMb * 1024 * 1024
   const remaining = maxFilesAllowed - currentCount
@@ -40,7 +42,7 @@ export function DropZone({ onFiles, disabled, currentCount = 0, maxFilesAllowed 
     disabled: disabled || remaining <= 0,
   })
 
-  const errors = fileRejections.flatMap((r) =>
+  const rejected = fileRejections.flatMap((r) =>
     r.errors.map((e) => {
       if (e.code === 'file-too-large') return t('dropzone.errorTooLarge', { name: r.file.name, maxMb: maxSizeMb })
       if (e.code === 'file-invalid-type') return t('dropzone.errorInvalidType', { name: r.file.name })
@@ -48,6 +50,7 @@ export function DropZone({ onFiles, disabled, currentCount = 0, maxFilesAllowed 
       return e.message
     }),
   )
+  const errors = [...rejected, ...unreadableFiles.map((name) => t('dropzone.errorUnreadable', { name }))]
 
   return (
     <div className="flex flex-col gap-3">
