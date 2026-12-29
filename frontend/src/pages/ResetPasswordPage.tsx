@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { accountErrorKey, passwordLength, PASSWORD_MIN_LENGTH } from '../utils/password'
 
 interface Props {
   token: string
@@ -28,11 +29,7 @@ export function ResetPasswordPage({ token, onBack }: Props) {
         setSuccess(true)
       } else {
         const code: string = data.error ?? ''
-        const codeMap: Record<string, string> = {
-          PASSWORD_TOO_SHORT: t('auth.errorPasswordTooWeak'),
-          PASSWORD_TOO_WEAK: t('auth.errorPasswordTooWeak'),
-        }
-        setError(codeMap[code] ?? t('auth.resetPasswordError'))
+        setError(t(accountErrorKey(code) ?? 'auth.resetPasswordError'))
       }
     } catch {
       setError('Network error')
@@ -65,7 +62,7 @@ export function ResetPasswordPage({ token, onBack }: Props) {
             {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
             <button
               onClick={handleSubmit}
-              disabled={loading || password.length < 8}
+              disabled={loading || passwordLength(password) < PASSWORD_MIN_LENGTH}
               className="mt-4 w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
             >
               {loading ? '…' : t('auth.resetPasswordBtn')}

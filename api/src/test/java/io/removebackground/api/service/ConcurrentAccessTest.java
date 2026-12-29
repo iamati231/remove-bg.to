@@ -136,9 +136,9 @@ class ConcurrentAccessTest {
         String email = address("hash");
         users.register(email, PASSWORD, "de");
         users.login(email, PASSWORD);
-        users.changePassword(email, PASSWORD, "Changed-2!");
+        users.changePassword(email, PASSWORD, "Umgezogen-nach-2!");
         users.forgotPassword(email, "de");
-        assertThat(users.resetPassword(user(email).getResetPasswordToken(), "Reset-3!")).isTrue();
+        assertThat(users.resetPassword(user(email).getResetPasswordToken(), "Neu-gesetzt-3!")).isTrue();
 
         // register, login, change (old and new), reset
         assertThat(inTransaction).containsExactly(false, false, false, false, false);
@@ -170,7 +170,7 @@ class ConcurrentAccessTest {
 
         assertThatThrownBy(() -> users.login(email, PASSWORD)).hasMessage("INVALID_CREDENTIALS");
         change(email, u -> u.setPasswordHash(passwordEncoder.encode(PASSWORD)));
-        assertThatThrownBy(() -> users.changePassword(email, PASSWORD, "Changed-2!")).hasMessage("WRONG_PASSWORD");
+        assertThatThrownBy(() -> users.changePassword(email, PASSWORD, "Umgezogen-nach-2!")).hasMessage("WRONG_PASSWORD");
         assertThat(user(email).getPasswordHash()).isEqualTo("replaced");
     }
 
@@ -192,7 +192,7 @@ class ConcurrentAccessTest {
 
         assertThatThrownBy(() -> users.login(email, PASSWORD)).hasMessage(loginError);
         change(email, reopen);
-        assertThatThrownBy(() -> users.changePassword(email, PASSWORD, "Changed-2!")).hasMessage("WRONG_PASSWORD");
+        assertThatThrownBy(() -> users.changePassword(email, PASSWORD, "Umgezogen-nach-2!")).hasMessage("WRONG_PASSWORD");
         assertThat(user(email).getPasswordHash()).isEqualTo(hash);
     }
 
@@ -205,13 +205,13 @@ class ConcurrentAccessTest {
             return call.callRealMethod();
         }).when(passwordEncoder).encode(any());
 
-        users.changePassword(email, PASSWORD, "Changed-2!");
+        users.changePassword(email, PASSWORD, "Umgezogen-nach-2!");
         users.forgotPassword(email, "de");
         String token = user(email).getResetPasswordToken();
-        assertThat(users.resetPassword(token, "Reset-3!")).isTrue();
+        assertThat(users.resetPassword(token, "Neu-gesetzt-3!")).isTrue();
 
         assertThat(user(email).getMonthlyImageCount()).isEqualTo(2);
-        assertThat(users.resetPassword(token, "Again-4!")).isFalse();
+        assertThat(users.resetPassword(token, "Nochmal-neu-4!")).isFalse();
     }
 
     @Test
@@ -233,7 +233,7 @@ class ConcurrentAccessTest {
             return call.callRealMethod();
         }).when(passwordEncoder).encode(any());
 
-        assertThat(users.resetPassword(token, "Reset-3!")).isFalse();
+        assertThat(users.resetPassword(token, "Neu-gesetzt-3!")).isFalse();
     }
 
     private User user(String email) {

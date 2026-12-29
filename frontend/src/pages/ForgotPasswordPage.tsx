@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { accountErrorKey } from '../utils/password'
 
 interface Props {
   lang: string
@@ -27,7 +28,8 @@ export function ForgotPasswordPage({ lang, onBack }: Props) {
         setSent(true)
       } else {
         const data = await res.json()
-        setError(data.error || 'Error')
+        const shared = accountErrorKey(data.error)
+        setError(shared ? t(shared) : data.error || 'Error')
       }
     } catch {
       setError('Network error')

@@ -61,7 +61,8 @@ public class AuthController {
             setAuthCookie(response, token);
             return ResponseEntity.ok(buildUserResponse(user));
         } catch (IllegalArgumentException e) {
-            loginAttemptService.recordFailure(ip);
+            // A password that misses the rules says nothing about any account.
+            if (!e.getMessage().startsWith("PASSWORD_")) loginAttemptService.recordFailure(ip);
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
@@ -82,7 +83,6 @@ public class AuthController {
         try {
             String token = userService.login(email, password);
             User user = userService.findByEmail(email).orElseThrow();
-            loginAttemptService.clearAttempts(ip);
             setAuthCookie(response, token);
             return ResponseEntity.ok(buildUserResponse(user));
         } catch (IllegalArgumentException e) {
@@ -187,9 +187,13 @@ public class AuthController {
             return ResponseEntity.status(429).body(Map.of("error", "TOO_MANY_ATTEMPTS"));
         }
 
-        boolean ok = userService.resetPassword(token, newPassword);
+        boolean ok;
+        try {
+            ok = userService.resetPassword(token, newPassword);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
         if (ok) {
-            loginAttemptService.clearAttempts(ip);
             return ResponseEntity.ok(Map.of("success", true));
         }
         loginAttemptService.recordFailure(ip);
@@ -206,6 +210,11 @@ public class AuthController {
         if (currentPassword.isBlank() || newPassword.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "INVALID_INPUT"));
         }
+        // Counted per account: the caller holds a session and may come from any address.
+        String account = "account:" + userService.findByEmail(auth.getName()).map(User::getId).orElse("unknown");
+        if (loginAttemptService.isBlocked(account)) {
+            return ResponseEntity.status(429).body(Map.of("error", "TOO_MANY_ATTEMPTS"));
+        }
         try {
             userService.changePassword(auth.getName(), currentPassword, newPassword);
             // Invalidate the current token — the client must re-login with the new password
@@ -215,6 +224,7 @@ public class AuthController {
             }
             return ResponseEntity.ok(Map.of("success", true));
         } catch (IllegalArgumentException e) {
+            if ("WRONG_PASSWORD".equals(e.getMessage())) loginAttemptService.recordFailure(account);
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }

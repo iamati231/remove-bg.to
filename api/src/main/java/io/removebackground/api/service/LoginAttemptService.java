@@ -8,9 +8,9 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 
 /**
- * Tracks failed login attempts per IP address, backed by Redis.
+ * Counts failed attempts in Redis: per client IP for the account endpoints, per account for password changes.
  *
- * <p>An IP is blocked after {@value #MAX_ATTEMPTS} failures within a
+ * <p>A key is blocked after {@value #MAX_ATTEMPTS} failures within a
  * {@value #WINDOW_MINUTES}-minute window. The window resets automatically
  * via Redis TTL — no scheduled cleanup job is needed.
  *
@@ -28,20 +28,20 @@ public class LoginAttemptService {
 
     private final StringRedisTemplate redis;
 
-    private String key(String ip) {
-        return "login:attempts:" + ip;
+    private String key(String subject) {
+        return "login:attempts:" + subject;
     }
 
-    public boolean isBlocked(String ip) {
+    public boolean isBlocked(String subject) {
         try {
-            String val = redis.opsForValue().get(key(ip));
+            String val = redis.opsForValue().get(key(subject));
             if (val == null) return false;
             boolean blocked = Integer.parseInt(val) >= MAX_ATTEMPTS;
-            // A counter without expiry (lost INCR reply, failed EXPIRE) would lock the IP out for good.
-            // Checked here because a blocked IP never reaches recordFailure.
+            // A counter without expiry (lost INCR reply, failed EXPIRE) would lock it out for good.
+            // Checked here because a blocked one never reaches recordFailure.
             // Own try: if this fails, the decision above still stands.
             try {
-                if (redis.getExpire(key(ip)) == -1L) redis.expire(key(ip), WINDOW);
+                if (redis.getExpire(key(subject)) == -1L) redis.expire(key(subject), WINDOW);
             } catch (Exception e) {
                 log.warn("Redis unavailable (isBlocked) — expiry not set: {}", e.getMessage());
             }
@@ -52,9 +52,9 @@ public class LoginAttemptService {
         }
     }
 
-    public void recordFailure(String ip) {
+    public void recordFailure(String subject) {
         try {
-            String k = key(ip);
+            String k = key(subject);
             Long count = redis.opsForValue().increment(k);
             if (count != null && count == 1L) {
                 // First failure in this window — start the 15-minute clock
@@ -62,14 +62,6 @@ public class LoginAttemptService {
             }
         } catch (Exception e) {
             log.warn("Redis unavailable (recordFailure) — skipping attempt recording: {}", e.getMessage());
-        }
-    }
-
-    public void clearAttempts(String ip) {
-        try {
-            redis.delete(key(ip));
-        } catch (Exception e) {
-            log.warn("Redis unavailable (clearAttempts) — skipping: {}", e.getMessage());
         }
     }
 }

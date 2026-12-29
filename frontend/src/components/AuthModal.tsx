@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { trackEvent } from '../hooks/useAnalytics'
 import type { AuthUser } from '../hooks/useAuth'
+import { accountErrorKey, passwordLength, PASSWORD_MIN_LENGTH } from '../utils/password'
 
 interface Props {
   onClose: () => void
@@ -39,6 +40,11 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
     setError('')
     if (!email.includes('@') || password.length < 1) {
       setError(t('auth.validationError'))
+      return
+    }
+    // Only when a password is set: older, shorter ones must still sign in.
+    if (tab === 'register' && passwordLength(password) < PASSWORD_MIN_LENGTH) {
+      setError(t('auth.errorPasswordTooShort'))
       return
     }
     setLoading(true)
@@ -79,25 +85,25 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
         ACCOUNT_LOCKED: t('auth.errorAccountLocked'),
         INVALID_INPUT: t('auth.errorInvalidInput'),
         USER_NOT_FOUND: t('auth.errorUserNotFound'),
-        TOO_MANY_ATTEMPTS: t('auth.validationError'),
-        PASSWORD_TOO_SHORT: t('auth.errorPasswordTooWeak'),
-        PASSWORD_TOO_WEAK: t('auth.errorPasswordTooWeak'),
       }
-      setError(codeMap[raw] ?? t('auth.errorInvalidInput'))
+      const shared = accountErrorKey(raw)
+      setError(shared ? t(shared) : codeMap[raw] ?? t('auth.errorInvalidInput'))
     } finally {
       setLoading(false)
     }
   }
 
   const handleResend = async () => {
+    setError('')
     setResendLoading(true)
     try {
-      await fetch('/api/v1/auth/resend-verification', {
+      const res = await fetch('/api/v1/auth/resend-verification', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, lang: localStorage.getItem('lang') || 'de' }),
       })
-      setResendDone(true)
+      if (res.status === 429) setError(t('auth.errorTooManyAttempts'))
+      else setResendDone(true)
     } catch {
       // ignore
     } finally {
@@ -130,6 +136,7 @@ export function AuthModal({ onClose, onSuccess, initialTab = 'login', onForgotPa
               {resendLoading ? '…' : t('auth.resendVerificationBtn')}
             </button>
           )}
+          {error && <p className="mb-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
 
           <button
             onClick={onClose}
