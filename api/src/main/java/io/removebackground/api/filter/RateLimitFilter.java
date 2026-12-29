@@ -15,8 +15,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /**
- * Limits POSTs per client IP: job creation to 20 an hour, the public API ({@code /api/v2}) to
- * 60 a minute, each in its own bucket. Redis-backed (same pattern as
+ * Limits POSTs per client IP: job creation to 20 an hour, the account endpoints to 30 in 15 minutes,
+ * the public API ({@code /api/v2}) to 60 a minute, each in its own bucket. Redis-backed (same pattern as
  * {@link io.removebackground.api.service.IpRateLimitService}) so the limit is shared
  * across all API instances and survives restarts — the previous in-memory
  * ConcurrentHashMap reset on every deploy and didn't work across replicas.
@@ -34,6 +34,8 @@ public class RateLimitFilter implements Filter {
 
     private static final int MAX_REQUESTS = 20;
     private static final Duration WINDOW = Duration.ofHours(1);
+    private static final int AUTH_MAX_REQUESTS = 30;
+    private static final Duration AUTH_WINDOW = Duration.ofMinutes(15);
     private static final int API_MAX_REQUESTS = 60;
     private static final Duration API_WINDOW = Duration.ofMinutes(1);
 
@@ -51,6 +53,12 @@ public class RateLimitFilter implements Filter {
             if (path.contains("/api/v1/jobs")) {
                 if (!isAllowed("ratelimit:jobcreate:" + clientIpService.resolve(httpReq), MAX_REQUESTS, WINDOW)) {
                     reject(httpRes, "{\"error\":\"Zu viele Anfragen. Bitte warte eine Stunde und versuche es erneut.\"}");
+                    return;
+                }
+            } else if (path.contains("/api/v1/auth/") && !path.endsWith("/logout")) {
+                if (!isAllowed("ratelimit:auth:" + clientIpService.resolve(httpReq), AUTH_MAX_REQUESTS, AUTH_WINDOW)) {
+                    httpRes.setHeader("Retry-After", String.valueOf(AUTH_WINDOW.toSeconds()));
+                    reject(httpRes, "{\"error\":\"TOO_MANY_ATTEMPTS\"}");
                     return;
                 }
             } else if (path.contains("/api/v2/")) {

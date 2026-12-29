@@ -275,6 +275,81 @@ class RateLimitFilterTest {
 
         verify(valueOps).increment("ratelimit:jobcreate:203.0.113.15");
         verify(valueOps).increment("ratelimit:apiv2:203.0.113.15");
+        verify(valueOps).increment("ratelimit:auth:203.0.113.15");
         verifyNoMoreInteractions(valueOps);
+    }
+
+    private static HttpServletRequest post(String path, String ip) {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getMethod()).thenReturn("POST");
+        when(request.getRequestURI()).thenReturn(path);
+        when(request.getRemoteAddr()).thenReturn(ip);
+        return request;
+    }
+
+    @Test
+    void countsAccountRequestsPerIp() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(valueOps);
+        when(valueOps.increment(anyString())).thenReturn(1L);
+        RateLimitFilter filter = new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis);
+        List<String> actions = List.of("register", "login", "forgot-password", "reset-password",
+                "change-password", "resend-verification");
+
+        for (String action : actions) {
+            filter.doFilter(post("/api/v1/auth/" + action, "203.0.113.20"),
+                    mock(HttpServletResponse.class), mock(FilterChain.class));
+        }
+
+        verify(valueOps, times(actions.size())).increment("ratelimit:auth:203.0.113.20");
+        verify(redis, times(actions.size())).expire("ratelimit:auth:203.0.113.20", Duration.ofMinutes(15));
+    }
+
+    @Test
+    void allowsThirtyAccountRequests() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(valueOps);
+        when(valueOps.increment(anyString())).thenReturn(30L);
+        HttpServletRequest request = post("/api/v1/auth/login", "203.0.113.21");
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        FilterChain chain = mock(FilterChain.class);
+
+        new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis).doFilter(request, response, chain);
+
+        verify(chain).doFilter(request, response);
+    }
+
+    @Test
+    void refusesTheThirtyFirstAccountRequest() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(valueOps);
+        when(valueOps.increment(anyString())).thenReturn(31L);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        PrintWriter writer = mock(PrintWriter.class);
+        when(response.getWriter()).thenReturn(writer);
+        FilterChain chain = mock(FilterChain.class);
+
+        new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis)
+                .doFilter(post("/api/v1/auth/login", "203.0.113.22"), response, chain);
+
+        verify(response).setStatus(429);
+        verify(writer).write(contains("TOO_MANY_ATTEMPTS"));
+        verify(chain, never()).doFilter(any(), any());
+    }
+
+    @Test
+    void neverCountsSignOut() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        HttpServletRequest request = post("/api/v1/auth/logout", "203.0.113.23");
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        FilterChain chain = mock(FilterChain.class);
+
+        new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis).doFilter(request, response, chain);
+
+        verify(chain).doFilter(request, response);
+        verifyNoInteractions(redis);
     }
 }

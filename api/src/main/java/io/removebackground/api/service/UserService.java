@@ -3,6 +3,7 @@ package io.removebackground.api.service;
 import io.removebackground.api.model.User;
 import io.removebackground.api.repository.UserRepository;
 import io.removebackground.api.security.JwtUtil;
+import io.removebackground.api.util.PasswordRules;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -51,8 +52,8 @@ public class UserService implements UserDetailsService {
     public String register(String email, String rawPassword, String lang) {
         String lower = email.toLowerCase().trim();
         String token = generateSecureToken();
+        PasswordRules.check(rawPassword, lower);
         requireFreeAddress(lower);
-        validatePasswordStrength(rawPassword);
         String passwordHash = passwordEncoder.encode(rawPassword);
         transaction.executeWithoutResult(status -> {
             requireFreeAddress(lower); // another registration may have come first
@@ -139,7 +140,10 @@ public class UserService implements UserDetailsService {
         if (!passwordEncoder.matches(currentPassword, checkedHash)) {
             throw new IllegalArgumentException("WRONG_PASSWORD");
         }
-        validatePasswordStrength(newPassword);
+        if (newPassword.equals(currentPassword)) {
+            throw new IllegalArgumentException("PASSWORD_UNCHANGED");
+        }
+        PasswordRules.check(newPassword, found.getEmail());
         String passwordHash = passwordEncoder.encode(newPassword);
         transaction.executeWithoutResult(status -> {
             // Read again: the account may have changed while the passwords were hashed.
@@ -239,9 +243,10 @@ public class UserService implements UserDetailsService {
     }
 
     public boolean resetPassword(String token, String newPassword) {
-        validatePasswordStrength(newPassword);
         // No hashing for a token that is unknown or expired.
-        if (findResettable(token).isEmpty()) return false;
+        Optional<User> account = findResettable(token);
+        if (account.isEmpty()) return false;
+        PasswordRules.check(newPassword, account.get().getEmail());
         String passwordHash = passwordEncoder.encode(newPassword);
         // Looked up again, so that a token works once.
         return transaction.execute(status -> findResettable(token)
@@ -266,25 +271,6 @@ public class UserService implements UserDetailsService {
     private void requireFreeAddress(String email) {
         if (userRepository.findByEmailIgnoreCase(email).isPresent()) {
             throw new IllegalArgumentException("EMAIL_ALREADY_REGISTERED");
-        }
-    }
-
-    /**
-     * Validates password strength. Requirements:
-     * - At least 8 characters
-     * - At least one letter (a-z or A-Z)
-     * - At least one digit or special character
-     *
-     * @throws IllegalArgumentException with key {@code PASSWORD_TOO_WEAK} if requirements not met
-     */
-    public static void validatePasswordStrength(String password) {
-        if (password == null || password.length() < 8) {
-            throw new IllegalArgumentException("PASSWORD_TOO_SHORT");
-        }
-        boolean hasLetter  = password.chars().anyMatch(Character::isLetter);
-        boolean hasNonLetter = password.chars().anyMatch(c -> !Character.isLetter(c));
-        if (!hasLetter || !hasNonLetter) {
-            throw new IllegalArgumentException("PASSWORD_TOO_WEAK");
         }
     }
 

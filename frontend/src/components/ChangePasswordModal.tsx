@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { accountErrorKey, passwordLength, PASSWORD_MIN_LENGTH } from '../utils/password'
 
 interface Props {
   onClose: () => void
@@ -64,8 +65,12 @@ export function ChangePasswordModal({ onClose }: Props) {
     e.preventDefault()
     setError(null)
 
-    if (newPassword.length < 8) {
-      setError(t('auth.changePasswordMinLength'))
+    if (passwordLength(newPassword) < PASSWORD_MIN_LENGTH) {
+      setError(t('auth.errorPasswordTooShort'))
+      return
+    }
+    if (newPassword === currentPassword) {
+      setError(t('auth.errorPasswordUnchanged'))
       return
     }
     if (newPassword !== confirmPassword) {
@@ -85,8 +90,7 @@ export function ChangePasswordModal({ onClose }: Props) {
       if (!res.ok) {
         const code = data?.error ?? 'ERROR'
         if (code === 'WRONG_PASSWORD') setError(t('auth.changePasswordWrong'))
-        else if (code === 'PASSWORD_TOO_WEAK' || code === 'PASSWORD_TOO_SHORT') setError(t('auth.changePasswordTooWeak'))
-        else setError(t('auth.changePasswordError'))
+        else setError(t(accountErrorKey(code) ?? 'auth.changePasswordError'))
       } else {
         setSuccess(true)
         setTimeout(onClose, 1800)
@@ -132,14 +136,17 @@ export function ChangePasswordModal({ onClose }: Props) {
               autoComplete="current-password"
               required
             />
-            <PasswordField
-              label={t('auth.changePasswordNew')}
-              value={newPassword}
-              onChange={setNewPassword}
-              autoComplete="new-password"
-              required
-              minLength={8}
-            />
+            <div>
+              <PasswordField
+                label={t('auth.changePasswordNew')}
+                value={newPassword}
+                onChange={setNewPassword}
+                autoComplete="new-password"
+                required
+                minLength={PASSWORD_MIN_LENGTH}
+              />
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('auth.passwordHint')}</p>
+            </div>
             <PasswordField
               label={t('auth.changePasswordConfirm')}
               value={confirmPassword}
