@@ -29,6 +29,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -116,10 +119,71 @@ class HdDownloadTest {
         }
         workerDone.countDown();
 
-        await().untilAsserted(() -> assertThat(
-                userRepository.findByEmailIgnoreCase(email).orElseThrow().getHdCreditUsedAt()).isNull());
+        await().untilAsserted(() -> assertThat(creditUsedAt(email)).isNull());
         MockHttpServletResponse response = mockMvc.perform(asyncDispatch(started)).andReturn().getResponse();
         assertThat(response.getStatus()).isEqualTo(504);
+
+        // Nothing was delivered, so the file is not paid for: the next attempt costs the credit.
+        assertThat(postHd(email, job.getId(), job.getFiles().get(0).getId()).getStatus()).isEqualTo(200);
+        assertThat(creditUsedAt(email)).isNotNull();
+    }
+
+    @Test
+    void thePaidFileCanBeDownloadedAgainAndOnlyThatOne() throws Exception {
+        when(workerClient.processImage(any(), any(), any())).thenReturn(HD);
+        String email = signedUp();
+        Job job = jobService.createJobFromBytes(new byte[] {1, 2, 3}, "a.png", "free", email);
+        Job other = jobService.createJobFromBytes(new byte[] {1, 2, 3}, "b.png", "free", email);
+        String fileId = job.getFiles().get(0).getId();
+        assertThat(postHd(email, job.getId(), fileId).getStatus()).isEqualTo(200);
+        Instant paidAt = creditUsedAt(email);
+
+        MockHttpServletResponse again = postHd(email, job.getId(), fileId);
+
+        assertThat(again.getStatus()).isEqualTo(200);
+        assertThat(again.getContentAsByteArray()).isEqualTo(HD);
+        assertThat(creditUsedAt(email)).isEqualTo(paidAt);
+        assertThat(postHd(email, other.getId(), other.getFiles().get(0).getId()).getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    void thePaidFileDoesNotCostNextMonthsCredit() throws Exception {
+        when(workerClient.processImage(any(), any(), any())).thenReturn(HD);
+        String email = signedUp();
+        Job job = jobService.createJobFromBytes(new byte[] {1, 2, 3}, "a.png", "free", email);
+        String fileId = job.getFiles().get(0).getId();
+        assertThat(postHd(email, job.getId(), fileId).getStatus()).isEqualTo(200);
+        User user = userRepository.findByEmailIgnoreCase(email).orElseThrow();
+        user.setHdCreditUsedAt(Instant.now().minus(40, ChronoUnit.DAYS));
+        userRepository.save(user);
+        Instant lastMonth = creditUsedAt(email);
+
+        assertThat(postHd(email, job.getId(), fileId).getStatus()).isEqualTo(200);
+        assertThat(creditUsedAt(email)).isEqualTo(lastMonth);
+    }
+
+    @Test
+    void aSecondClickWhileTheFirstStillRunsGetsTheFileForOneCredit() throws Exception {
+        var workerDone = new CountDownLatch(1);
+        when(workerClient.processImage(any(), any(), any())).thenAnswer(call -> {
+            if ("pro".equals(call.getArgument(2))) workerDone.await();
+            return HD;
+        });
+        String email = signedUp();
+        Job job = jobService.createJobFromBytes(new byte[] {1, 2, 3}, "a.png", "free", email);
+        String fileId = job.getFiles().get(0).getId();
+
+        MvcResult first = startHd(email, job.getId(), fileId);
+        MvcResult second = startHd(email, job.getId(), fileId);
+        workerDone.countDown();
+
+        assertThat(mockMvc.perform(asyncDispatch(first)).andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(mockMvc.perform(asyncDispatch(second)).andReturn().getResponse().getStatus()).isEqualTo(200);
+        verify(workerClient, times(1)).processImage(any(), any(), eq("pro"));
+    }
+
+    private Instant creditUsedAt(String email) {
+        return userRepository.findByEmailIgnoreCase(email).orElseThrow().getHdCreditUsedAt();
     }
 
     private String signedUp() {

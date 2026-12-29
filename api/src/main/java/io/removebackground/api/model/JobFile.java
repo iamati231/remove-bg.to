@@ -12,6 +12,8 @@ public class JobFile {
     private final long size;
     private volatile FileStatus status = FileStatus.QUEUED;
     private volatile String errorMessage;
+    /** The HD credit was spent on this file: its HD version stays free to download again. */
+    private volatile boolean hdPaid;
     private Path inputPath;
     private Path outputPath;
 

@@ -22,6 +22,9 @@ interface Props {
   outputFormat?: OutputFormat
   hdDownloadAvailable?: boolean
   onHdCreditUsed?: () => void
+  /** Keeps its HD button even without a credit. */
+  hdFileId?: string | null
+  onHdFile?: (fileId: string | null) => void
 }
 
 const CHECKERBOARD: React.CSSProperties = {
@@ -54,6 +57,8 @@ export function FilePreview({
   outputFormat = 'png',
   hdDownloadAvailable,
   onHdCreditUsed,
+  hdFileId,
+  onHdFile,
 }: Props) {
   const { t } = useTranslation()
   const [modalIndex, setModalIndex] = useState<number | null>(null)
@@ -107,6 +112,7 @@ export function FilePreview({
     setHdDownloading(i)
     try {
       const blob = await hdDownloadFile(jobId, jf.id)
+      onHdFile?.(jf.id)
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -118,8 +124,11 @@ export function FilePreview({
     } catch (e) {
       const msg = e instanceof Error ? e.message : ''
       if (msg === 'hd_credit_exhausted') {
+        if (jf.id === hdFileId) onHdFile?.(null)
         alert(t('filePreview.hdCreditExhausted'))
       } else {
+        // The server may have charged before the connection dropped.
+        onHdFile?.(jf.id)
         Sentry.captureException(e)
         alert(t('filePreview.hdDownloadFailed'))
       }
@@ -250,7 +259,7 @@ export function FilePreview({
                   </button>
                 </div>
               )}
-              {isDone && jobId && jf && hdDownloadAvailable && (
+              {isDone && jobId && jf && (hdDownloadAvailable || jf.id === hdFileId) && (
                 <button
                   onClick={() => handleHdDownload(i, lf, jf)}
                   disabled={hdDownloading !== null}

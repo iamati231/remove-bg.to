@@ -253,7 +253,14 @@ public class JobController {
             return deferred;
         }
 
-        if (!userService.isHdCreditAvailable(auth.getName())) {
+        var file = jobService.getJobFile(jobId, fileId).orElse(null);
+        if (file == null) {
+            deferred.setResult(ResponseEntity.notFound().build());
+            return deferred;
+        }
+        // Ask for the credit first, then for the mark: the mark is set before the charge, so a
+        // retry that finds the credit gone also sees that this file is the one it was spent on.
+        if (!userService.isHdCreditAvailable(auth.getName()) && !file.isHdPaid()) {
             deferred.setResult(ResponseEntity.status(429).build());
             return deferred;
         }
@@ -261,27 +268,45 @@ public class JobController {
         // Offload the heavy worker call to the priority executor (PRO = 0 = highest priority).
         // Tomcat thread is freed immediately after this submit.
         jobExecutor.execute(new io.removebackground.api.config.PriorityRunnable(0, () -> {
-            try {
-                var result = jobService.getHdOutput(jobId, fileId);
-                if (result.isEmpty()) {
-                    log.warn("HD re-process: input file not found for {}/{}", jobId, fileId);
-                    deferred.setResult(ResponseEntity.notFound().build());
-                    return;
+            // One at a time per file: a retry that arrives while the first attempt still runs
+            // waits for it, so the file is rendered and charged once.
+            // shortcut: the mark lives with the in-memory job (30 min after upload, gone on a
+            // restart); store it once jobs are stored.
+            synchronized (file) {
+                try {
+                    var result = jobService.getHdOutput(jobId, fileId);
+                    if (result.isEmpty()) {
+                        log.warn("HD re-process: input file not found for {}/{}", jobId, fileId);
+                        deferred.setResult(ResponseEntity.notFound().build());
+                        return;
+                    }
+                    // Consume credit only after confirmed output is available, once per file.
+                    boolean charged = false;
+                    if (!file.isHdPaid()) {
+                        file.setHdPaid(true);
+                        try {
+                            charged = userService.consumeHdCredit(auth.getName());
+                        } finally {
+                            if (!charged) file.setHdPaid(false);
+                        }
+                        if (!charged) {
+                            deferred.setResult(ResponseEntity.status(429).build());
+                            return;
+                        }
+                    }
+                    boolean handedOver = deferred.setResult(ResponseEntity.ok()
+                            .contentType(MediaType.IMAGE_PNG)
+                            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"result_hd.png\"")
+                            .body(result.get()));
+                    // false: the request already ended (timeout or error), so nobody gets this file.
+                    if (!handedOver && charged) {
+                        userService.refundHdCredit(auth.getName());
+                        file.setHdPaid(false);
+                    }
+                } catch (Exception e) {
+                    log.error("HD download error for {}/{}", jobId, fileId, e);
+                    deferred.setResult(ResponseEntity.status(500).build());
                 }
-                // Consume credit only after confirmed output is available
-                if (!userService.consumeHdCredit(auth.getName())) {
-                    deferred.setResult(ResponseEntity.status(429).build());
-                    return;
-                }
-                boolean handedOver = deferred.setResult(ResponseEntity.ok()
-                        .contentType(MediaType.IMAGE_PNG)
-                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"result_hd.png\"")
-                        .body(result.get()));
-                // false: the request already ended (timeout or error), so nobody gets this file.
-                if (!handedOver) userService.refundHdCredit(auth.getName());
-            } catch (Exception e) {
-                log.error("HD download error for {}/{}", jobId, fileId, e);
-                deferred.setResult(ResponseEntity.status(500).build());
             }
         }));
 
