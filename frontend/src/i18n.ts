@@ -39,7 +39,7 @@ const resources = {
         urlPlaceholder: 'Bild-URL einfügen…',
         urlSubmit: 'Laden',
       },
-      filePreview: { compare: 'Vergleich', download: 'Herunterladen', quickDownload: 'Direkt laden', hdDownloadTitle: '1× HD-Download (bis 4096 px) – einmal pro Monat kostenlos', hdCreditExhausted: 'HD-Credit bereits verwendet. Verfügbar ab nächstem Monat.', hdDownloadFailed: 'HD-Download fehlgeschlagen.', downloadFailed: 'Download fehlgeschlagen. Versuch es noch einmal. Klappt es nicht, lade das Bild neu hoch.' },
+      filePreview: { compare: 'Vergleich', download: 'Herunterladen', quickDownload: 'Direkt laden', hdDownloadTitle: '1× HD-Download (bis 4096 px) – einmal pro Monat kostenlos', hdCreditExhausted: 'HD-Credit bereits verwendet. Verfügbar ab nächstem Monat.', hdDownloadFailed: 'HD-Download fehlgeschlagen. Versuch es bei diesem Bild noch einmal.', downloadFailed: 'Download fehlgeschlagen. Versuch es noch einmal. Klappt es nicht, lade das Bild neu hoch.' },
       modal: {
         tabCompare: 'Vergleich',
         tabEdit: 'Bearbeiten',
@@ -412,7 +412,7 @@ const resources = {
         urlPlaceholder: 'Paste image URL…',
         urlSubmit: 'Load',
       },
-      filePreview: { compare: 'Compare', download: 'Download', quickDownload: 'Quick download', hdDownloadTitle: '1× HD download (up to 4096 px) – once per month, free', hdCreditExhausted: 'HD credit already used. Available again next month.', hdDownloadFailed: 'HD download failed.', downloadFailed: 'Download failed. Try again. If it still fails, upload the image once more.' },
+      filePreview: { compare: 'Compare', download: 'Download', quickDownload: 'Quick download', hdDownloadTitle: '1× HD download (up to 4096 px) – once per month, free', hdCreditExhausted: 'HD credit already used. Available again next month.', hdDownloadFailed: 'HD download failed. Try again on this image.', downloadFailed: 'Download failed. Try again. If it still fails, upload the image once more.' },
       modal: {
         tabCompare: 'Compare',
         tabEdit: 'Edit',
@@ -785,7 +785,7 @@ const resources = {
         urlPlaceholder: 'Coller l\'URL de l\'image…',
         urlSubmit: 'Charger',
       },
-      filePreview: { compare: 'Comparer', download: 'Télécharger', quickDownload: 'Téléchargement rapide', hdDownloadTitle: '1× téléchargement HD (jusqu’à 4096 px) – une fois par mois, gratuit', hdCreditExhausted: 'Crédit HD déjà utilisé. Disponible le mois prochain.', hdDownloadFailed: 'Échec du téléchargement HD.', downloadFailed: 'Échec du téléchargement. Réessayez. Si cela ne marche pas, importez à nouveau l’image.' },
+      filePreview: { compare: 'Comparer', download: 'Télécharger', quickDownload: 'Téléchargement rapide', hdDownloadTitle: '1× téléchargement HD (jusqu’à 4096 px) – une fois par mois, gratuit', hdCreditExhausted: 'Crédit HD déjà utilisé. Disponible le mois prochain.', hdDownloadFailed: 'Échec du téléchargement HD. Réessayez avec cette image.', downloadFailed: 'Échec du téléchargement. Réessayez. Si cela ne marche pas, importez à nouveau l’image.' },
       modal: {
         tabCompare: 'Comparer',
         tabEdit: 'Modifier',
@@ -1133,7 +1133,7 @@ const resources = {
         urlPlaceholder: 'Pegar URL de imagen…',
         urlSubmit: 'Cargar',
       },
-      filePreview: { compare: 'Comparar', download: 'Descargar', quickDownload: 'Descarga rápida', hdDownloadTitle: '1× descarga HD (hasta 4096 px) – una vez al mes, gratis', hdCreditExhausted: 'Crédito HD ya utilizado. Disponible el próximo mes.', hdDownloadFailed: 'Error en la descarga HD.', downloadFailed: 'Error en la descarga. Inténtalo de nuevo. Si no funciona, vuelve a subir la imagen.' },
+      filePreview: { compare: 'Comparar', download: 'Descargar', quickDownload: 'Descarga rápida', hdDownloadTitle: '1× descarga HD (hasta 4096 px) – una vez al mes, gratis', hdCreditExhausted: 'Crédito HD ya utilizado. Disponible el próximo mes.', hdDownloadFailed: 'Error en la descarga HD. Inténtalo de nuevo con esta imagen.', downloadFailed: 'Error en la descarga. Inténtalo de nuevo. Si no funciona, vuelve a subir la imagen.' },
       modal: {
         tabCompare: 'Comparar',
         tabEdit: 'Editar',
@@ -1481,7 +1481,7 @@ const resources = {
         urlPlaceholder: 'Resim URL\'si yapıştır…',
         urlSubmit: 'Yükle',
       },
-      filePreview: { compare: 'Karşılaştır', download: 'İndir', quickDownload: 'Hızlı indir', hdDownloadTitle: '1× HD indirme (4096 px’e kadar) – ayda bir kez ücretsiz', hdCreditExhausted: 'HD kredisi zaten kullanıldı. Gelecek ay tekrar kullanılabilir.', hdDownloadFailed: 'HD indirme başarısız.', downloadFailed: 'İndirme başarısız. Tekrar deneyin. Olmazsa görseli yeniden yükleyin.' },
+      filePreview: { compare: 'Karşılaştır', download: 'İndir', quickDownload: 'Hızlı indir', hdDownloadTitle: '1× HD indirme (4096 px’e kadar) – ayda bir kez ücretsiz', hdCreditExhausted: 'HD kredisi zaten kullanıldı. Gelecek ay tekrar kullanılabilir.', hdDownloadFailed: 'HD indirme başarısız. Aynı görselde tekrar deneyin.', downloadFailed: 'İndirme başarısız. Tekrar deneyin. Olmazsa görseli yeniden yükleyin.' },
       modal: {
         tabCompare: 'Karşılaştır',
         tabEdit: 'Düzenle',

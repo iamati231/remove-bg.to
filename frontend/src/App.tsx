@@ -81,6 +81,9 @@ export default function App() {
   const [authTab, setAuthTab] = useState<'login' | 'register'>('login')
   const [checkoutLoading, setCheckoutLoading] = useState<'STARTER' | 'PRO' | null>(null)
   const [hdCreditUsed, setHdCreditUsed] = useState(false)
+  // The file the last HD download was for. The server gives it out again for free,
+  // so its button stays although the credit is used.
+  const [hdFileId, setHdFileId] = useState<string | null>(null)
   const [cancelLoading, setCancelLoading] = useState(false)
   const [showUpgradeModal, setShowUpgradeModal] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
@@ -920,6 +923,8 @@ export default function App() {
                 outputFormat={outputFormat}
                 hdDownloadAvailable={!hdCreditUsed && (user?.hdDownloadAvailable ?? false)}
                 onHdCreditUsed={() => setHdCreditUsed(true)}
+                hdFileId={user?.plan === 'FREE' ? hdFileId : null}
+                onHdFile={setHdFileId}
               />
             </div>
           )}
