@@ -8,6 +8,7 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 import java.util.Base64;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -85,6 +86,13 @@ public class EmailService {
         return verificationEnabled && fromAddress != null && !fromAddress.isBlank();
     }
 
+    private static final Set<String> LANGUAGES = Set.of("de", "en", "fr", "es", "tr");
+
+    /** The website exists in these languages only; anything else gets English. */
+    private static String supported(String lang) {
+        return lang != null && LANGUAGES.contains(lang) ? lang : "en";
+    }
+
     // ── Verification / Welcome email ─────────────────────────────────────────
 
     /**
@@ -102,6 +110,7 @@ public class EmailService {
             helper.setTo(toEmail);
             helper.setFrom(fromAddress);
 
+            lang = supported(lang);
             String verifyLink = baseUrl + "/" + lang + "/verify/" + token;
 
             record EmailContent(
@@ -115,7 +124,7 @@ public class EmailService {
                     String footer
             ) {}
 
-            EmailContent c = switch (lang != null ? lang : "en") {
+            EmailContent c = switch (lang) {
                 case "de" -> new EmailContent(
                     "E-Mail-Adresse bestätigen – remove-bg.to",
                     "Willkommen bei remove-bg.to!",
@@ -256,11 +265,12 @@ public class EmailService {
             helper.setTo(toEmail);
             helper.setFrom(fromAddress);
 
+            lang = supported(lang);
             String resetLink = baseUrl + "/" + lang + "/reset-password/" + token;
 
             record EmailContent(String subject, String greeting, String body, String btnText, String validity, String footer) {}
 
-            EmailContent c = switch (lang != null ? lang : "en") {
+            EmailContent c = switch (lang) {
                 case "de" -> new EmailContent(
                     "Passwort zurücksetzen – remove-bg.to",
                     "Hallo,",
