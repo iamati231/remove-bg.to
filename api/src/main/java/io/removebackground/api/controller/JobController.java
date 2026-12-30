@@ -6,6 +6,7 @@ import io.removebackground.api.service.ClientIpService;
 import io.removebackground.api.service.IpRateLimitService;
 import io.removebackground.api.service.JobService;
 import io.removebackground.api.service.UserService;
+import io.removebackground.api.util.ImageCheck;
 import io.removebackground.api.util.UrlFetchUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -389,8 +390,10 @@ public class JobController {
 
         // Validate it's a readable image
         try {
-            if (javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(imageBytes)) == null) {
-                return ResponseEntity.badRequest().body(Map.of("error", "INVALID_IMAGE"));
+            var check = ImageCheck.check(imageBytes);
+            if (check != ImageCheck.Result.OK) {
+                return ResponseEntity.badRequest().body(Map.of("error",
+                        check == ImageCheck.Result.TOO_LARGE ? "IMAGE_TOO_LARGE" : "INVALID_IMAGE"));
             }
         } catch (IOException e) {
             return ResponseEntity.badRequest().body(Map.of("error", "INVALID_IMAGE"));

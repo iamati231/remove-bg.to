@@ -1,0 +1,44 @@
+package io.removebackground.api.util;
+
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.Iterator;
+
+/** Checks that uploaded bytes are an image the service can process. */
+public final class ImageCheck {
+
+    /** The limit of the worker's image library (Pillow): anything larger fails there anyway. */
+    public static final long MAX_PIXELS = 178_956_970;
+
+    public enum Result { OK, UNREADABLE, TOO_LARGE }
+
+    private ImageCheck() {}
+
+    /**
+     * Reads the size from the file header first, then decodes the whole file but keeps only about a
+     * million pixels. One file at a time, so the memory needed does not grow with the uploads.
+     */
+    public static synchronized Result check(byte[] bytes) throws IOException {
+        try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) return Result.UNREADABLE;
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(in, true, true);
+                long pixels = (long) reader.getWidth(0) * reader.getHeight(0);
+                if (pixels > MAX_PIXELS) return Result.TOO_LARGE;
+                int step = Math.max(1, (int) Math.sqrt(pixels / 1_000_000.0));
+                ImageReadParam param = reader.getDefaultReadParam();
+                param.setSourceSubsampling(step, step, 0, 0);
+                reader.read(0, param);
+                return Result.OK;
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+}

@@ -3,6 +3,7 @@ package io.removebackground.api.controller;
 import io.removebackground.api.model.ApiKey;
 import io.removebackground.api.service.ApiKeyService;
 import io.removebackground.api.service.WorkerClient;
+import io.removebackground.api.util.ImageCheck;
 import io.removebackground.api.util.UrlFetchUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -17,8 +18,6 @@ import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.imageio.ImageIO;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URL;
 import java.nio.file.Files;
@@ -148,8 +147,9 @@ public class ApiV2Controller {
                             "File must be at most " + (maxBytes / 1024 / 1024) + " MB (plan: " + apiKey.getPlan() + ")."));
                 }
                 imageBytes = file.getBytes();
-                if (ImageIO.read(new ByteArrayInputStream(imageBytes)) == null) {
-                    return ResponseEntity.badRequest().body(Map.of("error", "File is not a readable image."));
+                var check = ImageCheck.check(imageBytes);
+                if (check != ImageCheck.Result.OK) {
+                    return rejectedImage(check, "File is not a readable image.");
                 }
                 filename = file.getOriginalFilename();
                 if (filename == null || filename.isBlank()) filename = "image.jpg";
@@ -181,8 +181,9 @@ public class ApiV2Controller {
                     return ResponseEntity.badRequest().body(Map.of("error",
                             "Remote image exceeds the " + (maxBytes / 1024 / 1024) + " MB limit for your plan."));
                 }
-                if (ImageIO.read(new ByteArrayInputStream(imageBytes)) == null) {
-                    return ResponseEntity.badRequest().body(Map.of("error", "URL did not return a readable image."));
+                var check = ImageCheck.check(imageBytes);
+                if (check != ImageCheck.Result.OK) {
+                    return rejectedImage(check, "URL did not return a readable image.");
                 }
                 URL parsed = new URL(imageUrl);
                 String path = parsed.getPath();
@@ -215,6 +216,12 @@ public class ApiV2Controller {
     }
 
     // URL fetch now delegated to UrlFetchUtil (shared with JobController)
+
+    private ResponseEntity<?> rejectedImage(ImageCheck.Result check, String unreadable) {
+        return ResponseEntity.badRequest().body(Map.of("error", check == ImageCheck.Result.TOO_LARGE
+                ? "Image has too many pixels (at most 178 megapixels)."
+                : unreadable));
+    }
 
     private static String sanitize(String name) {
         return name.replaceAll("[^a-zA-Z0-9._-]", "_");

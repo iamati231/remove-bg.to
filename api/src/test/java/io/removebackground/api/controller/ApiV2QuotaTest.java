@@ -63,6 +63,18 @@ class ApiV2QuotaTest {
     }
 
     @Test
+    void imagesWithTooManyPixelsAreNotCounted() {
+        MultipartFile huge = new MockMultipartFile("file", "a.png", "image/png",
+                io.removebackground.api.util.TestImages.pngHeader(20_000, 20_000));
+
+        var response = controller.removeBackground("Bearer " + TOKEN, huge, null, "png");
+
+        assertEquals(400, response.getStatusCode().value());
+        assertTrue(String.valueOf(response.getBody()).contains("too many pixels"));
+        verify(apiKeyService, never()).validateAndConsume(any());
+    }
+
+    @Test
     void acceptedUploadIsCountedOnceAndProcessed() throws Exception {
         when(workerClient.processImage(any(), any(), any(), any())).thenReturn(png());
 
