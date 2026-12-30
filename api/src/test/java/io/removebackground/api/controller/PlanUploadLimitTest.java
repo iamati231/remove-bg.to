@@ -63,6 +63,17 @@ class PlanUploadLimitTest {
         assertThat(body(upload(null, 6))).contains("FILE_TOO_LARGE:big.png:5");
     }
 
+    @Test
+    void tooManyPixelsAreRejectedForEveryPlan() throws IOException {
+        var huge = new MockMultipartFile("files", "big.png", "image/png",
+                io.removebackground.api.util.TestImages.pngHeader(20_000, 20_000));
+
+        var response = controller.createJob(
+                List.of(huge), signedUp(User.Plan.PRO), new MockHttpServletRequest());
+
+        assertThat(body(response)).contains("IMAGE_TOO_LARGE");
+    }
+
     private Authentication signedUp(User.Plan plan) {
         User user = new User(UUID.randomUUID() + "@example.com", "unused");
         user.setPlan(plan);

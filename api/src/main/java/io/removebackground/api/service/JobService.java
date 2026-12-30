@@ -7,6 +7,7 @@ import io.removebackground.api.config.PriorityRunnable;
 import io.removebackground.api.model.Job;
 import io.removebackground.api.model.JobFile;
 import io.removebackground.api.model.JobFile.FileStatus;
+import io.removebackground.api.util.ImageCheck;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,8 +18,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.imageio.ImageIO;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
@@ -386,8 +385,10 @@ public class JobService {
             boolean isHeic = "image/heic".equals(ct) || "image/heif".equals(ct);
             if (!isHeic) {
                 try {
-                    if (ImageIO.read(new ByteArrayInputStream(file.getBytes())) == null) {
-                        throw new IllegalArgumentException("UNREADABLE_IMAGE:" + file.getOriginalFilename());
+                    switch (ImageCheck.check(file.getBytes())) {
+                        case UNREADABLE -> throw new IllegalArgumentException("UNREADABLE_IMAGE:" + file.getOriginalFilename());
+                        case TOO_LARGE -> throw new IllegalArgumentException("IMAGE_TOO_LARGE");
+                        case OK -> { }
                     }
                 } catch (IOException e) {
                     throw new IllegalArgumentException("FILE_READ_ERROR:" + file.getOriginalFilename());
