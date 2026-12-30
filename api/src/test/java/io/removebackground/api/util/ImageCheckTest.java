@@ -16,6 +16,7 @@ class ImageCheckTest {
         assertThat(ImageCheck.check(TestImages.png(1, 1))).isEqualTo(Result.OK);
         assertThat(ImageCheck.check(TestImages.png(12032, 9024))).isEqualTo(Result.OK); // 108 MP camera
         assertThat(ImageCheck.check(TestImages.webp(64, 48))).isEqualTo(Result.OK);
+        assertThat(ImageCheck.check(TestImages.webp(13_300, 13_300))).isEqualTo(Result.OK);
     }
 
     @Test
