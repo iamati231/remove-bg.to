@@ -279,6 +279,62 @@ class RateLimitFilterTest {
         verifyNoMoreInteractions(valueOps);
     }
 
+    /** HD downloads are counted apart, so they never use up the uploads. */
+    @Test
+    void hdDownloadsHaveTheirOwnBucket() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(valueOps);
+        when(valueOps.increment(anyString())).thenReturn(1L);
+
+        new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis).doFilter(
+                post("/api/v1/jobs/job-1/files/file-1/hd", "203.0.113.30"),
+                mock(HttpServletResponse.class), mock(FilterChain.class));
+
+        verify(valueOps).increment("ratelimit:hd:203.0.113.30");
+        verifyNoMoreInteractions(valueOps);
+    }
+
+    @Test
+    void everyWayToUploadStillCounts() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(valueOps);
+        when(valueOps.increment(anyString())).thenReturn(2L);
+        RateLimitFilter filter = new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis);
+
+        // The last one reaches the upload endpoint, but ends in /hd once decoded.
+        for (String path : List.of("/api/v1/jobs", "/api/v1/jobs/from-url", "/api/v1/%6Aobs", "/api/v1/jobs;a=%2Fhd")) {
+            filter.doFilter(post(path, "203.0.113.31"), mock(HttpServletResponse.class), mock(FilterChain.class));
+        }
+
+        verify(valueOps, times(4)).increment("ratelimit:jobcreate:203.0.113.31");
+        verifyNoMoreInteractions(valueOps);
+    }
+
+    /** The website tells this apart from a used-up plan limit or HD credit by the code. */
+    @Test
+    void aRefusedUploadOrHdDownloadCarriesACode() throws Exception {
+        for (String path : List.of("/api/v1/jobs", "/api/v1/jobs/job-1/files/file-1/hd")) {
+            StringRedisTemplate redis = mock(StringRedisTemplate.class);
+            ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+            when(redis.opsForValue()).thenReturn(valueOps);
+            when(valueOps.increment(anyString())).thenReturn(21L);
+            HttpServletResponse response = mock(HttpServletResponse.class);
+            PrintWriter writer = mock(PrintWriter.class);
+            when(response.getWriter()).thenReturn(writer);
+            FilterChain chain = mock(FilterChain.class);
+
+            new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis)
+                    .doFilter(post(path, "203.0.113.32"), response, chain);
+
+            verify(response).setStatus(429);
+            verify(response).setHeader("Retry-After", "3600");
+            verify(writer).write("{\"error\":\"TOO_MANY_REQUESTS\"}");
+            verify(chain, never()).doFilter(any(), any());
+        }
+    }
+
     private static HttpServletRequest post(String path, String ip) {
         HttpServletRequest request = mock(HttpServletRequest.class);
         when(request.getMethod()).thenReturn("POST");
