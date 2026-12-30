@@ -329,10 +329,10 @@ export default function App() {
     } catch (err: unknown) {
       setUploadProgress(null)
       setAppState('idle')
-      // Check for monthly limit error (axios error with response data)
+      // A plan limit opens the plans; too many requests from one address only gets a message.
       const axiosErr = err as { response?: { status?: number; data?: { error?: string } } }
       if (
-        axiosErr?.response?.status === 429 ||
+        (axiosErr?.response?.status === 429 && axiosErr.response.data?.error !== 'TOO_MANY_REQUESTS') ||
         axiosErr?.response?.data?.error === 'MONTHLY_LIMIT_REACHED' ||
         axiosErr?.response?.data?.error === 'DAILY_LIMIT_REACHED'
       ) {
@@ -368,7 +368,7 @@ export default function App() {
     } catch (err: unknown) {
       setAppState('idle')
       const axiosErr = err as { response?: { status?: number; data?: { error?: string } } }
-      if (axiosErr?.response?.status === 429) {
+      if (axiosErr?.response?.status === 429 && axiosErr.response.data?.error !== 'TOO_MANY_REQUESTS') {
         setShowPlansModal(true)
       } else {
         const apiCode = axiosErr?.response?.data?.error

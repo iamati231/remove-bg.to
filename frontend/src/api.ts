@@ -53,7 +53,11 @@ export async function hdDownloadFile(jobId: string, fileId: string): Promise<Blo
     method: 'POST',
     credentials: 'include',
   })
-  if (res.status === 429) throw new Error('hd_credit_exhausted')
+  if (res.status === 429) {
+    // The rate limiter sends a code; the endpoint refuses a used-up HD credit without one.
+    const body = await res.json().catch(() => null)
+    throw new Error(body?.error === 'TOO_MANY_REQUESTS' ? 'too_many_requests' : 'hd_credit_exhausted')
+  }
   if (!res.ok) throw new Error(`HD download failed: ${res.status}`)
   return res.blob()
 }

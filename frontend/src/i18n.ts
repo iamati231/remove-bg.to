@@ -86,6 +86,7 @@ const resources = {
       errors: {
         totalSizeExceeded: 'Die gesamte Upload-Größe ({{totalMb}} MB) überschreitet das Limit von {{limitMb}} MB für deinen Plan.',
         unknown: 'Ein unbekannter Fehler ist aufgetreten.',
+        TOO_MANY_REQUESTS: 'Zu viele Anfragen von deinem Internetanschluss. Spätestens in einer Stunde geht es wieder.',
         AT_LEAST_ONE_FILE_REQUIRED: 'Mindestens eine Datei erforderlich.',
         TOO_MANY_FILES: 'Zu viele Dateien. Bitte reduziere die Anzahl.',
         MAX_FILES_PER_JOB_EXCEEDED: 'Im Free-Plan ist nur 1 Bild pro Job erlaubt. Upgrade für Batch-Upload.',
@@ -460,6 +461,7 @@ const resources = {
       errors: {
         totalSizeExceeded: 'Total upload size ({{totalMb}} MB) exceeds the {{limitMb}} MB limit for your plan.',
         unknown: 'An unknown error occurred.',
+        TOO_MANY_REQUESTS: 'Too many requests from your internet connection. It will work again within an hour.',
         AT_LEAST_ONE_FILE_REQUIRED: 'At least one file is required.',
         TOO_MANY_FILES: 'Too many files. Please reduce the number of files.',
         MAX_FILES_PER_JOB_EXCEEDED: 'Free plan allows only 1 image per job. Upgrade for batch upload.',
@@ -834,6 +836,7 @@ const resources = {
       errors: {
         totalSizeExceeded: 'La taille totale ({{totalMb}} Mo) dépasse la limite de {{limitMb}} Mo pour votre plan.',
         unknown: 'Une erreur inconnue est survenue.',
+        TOO_MANY_REQUESTS: 'Trop de requêtes depuis votre connexion internet. Cela fonctionnera de nouveau dans l’heure.',
         AT_LEAST_ONE_FILE_REQUIRED: 'Au moins un fichier est requis.',
         TOO_MANY_FILES: 'Trop de fichiers. Réduisez le nombre de fichiers.',
         MAX_FILES_PER_JOB_EXCEEDED: 'Le plan gratuit autorise seulement 1 image par job. Passez à un plan supérieur pour le traitement par lot.',
@@ -1183,6 +1186,7 @@ const resources = {
       errors: {
         totalSizeExceeded: 'El tamaño total ({{totalMb}} MB) supera el límite de {{limitMb}} MB de tu plan.',
         unknown: 'Ocurrió un error desconocido.',
+        TOO_MANY_REQUESTS: 'Demasiadas solicitudes desde tu conexión a internet. Volverá a funcionar en menos de una hora.',
         AT_LEAST_ONE_FILE_REQUIRED: 'Se requiere al menos un archivo.',
         TOO_MANY_FILES: 'Demasiados archivos. Reduce el número de archivos.',
         MAX_FILES_PER_JOB_EXCEEDED: 'El plan gratuito solo permite 1 imagen por job. Actualiza para subir en lote.',
@@ -1532,6 +1536,7 @@ const resources = {
       errors: {
         totalSizeExceeded: 'Toplam yükleme boyutu ({{totalMb}} MB), planınız için {{limitMb}} MB sınırını aşıyor.',
         unknown: 'Bilinmeyen bir hata oluştu.',
+        TOO_MANY_REQUESTS: 'İnternet bağlantınızdan çok fazla istek geldi. En geç bir saat içinde yeniden deneyebilirsiniz.',
         AT_LEAST_ONE_FILE_REQUIRED: 'En az bir dosya gereklidir.',
         TOO_MANY_FILES: 'Çok fazla dosya. Dosya sayısını azaltın.',
         MAX_FILES_PER_JOB_EXCEEDED: 'Ücretsiz planda iş başına yalnızca 1 görsel yüklenebilir. Toplu yükleme için yükseltme yapın.',

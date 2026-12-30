@@ -15,8 +15,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /**
- * Limits POSTs per client IP: job creation to 20 an hour, the account endpoints to 30 in 15 minutes,
- * the public API ({@code /api/v2}) to 60 a minute, each in its own bucket. Redis-backed (same pattern as
+ * Limits POSTs per client IP: job creation and HD downloads to 20 an hour each, the account endpoints to
+ * 30 in 15 minutes, the public API ({@code /api/v2}) to 60 a minute, each in its own bucket. Redis-backed (same pattern as
  * {@link io.removebackground.api.service.IpRateLimitService}) so the limit is shared
  * across all API instances and survives restarts — the previous in-memory
  * ConcurrentHashMap reset on every deploy and didn't work across replicas.
@@ -51,8 +51,12 @@ public class RateLimitFilter implements Filter {
             String path = UriUtils.decode(httpReq.getRequestURI(), StandardCharsets.UTF_8);
 
             if (path.contains("/api/v1/jobs")) {
-                if (!isAllowed("ratelimit:jobcreate:" + clientIpService.resolve(httpReq), MAX_REQUESTS, WINDOW)) {
-                    reject(httpRes, "{\"error\":\"Zu viele Anfragen. Bitte warte eine Stunde und versuche es erneut.\"}");
+                // HD downloads are counted apart: they are limited too, but never use up the uploads.
+                // The whole route, so no upload can pass as one by merely ending in /hd.
+                String bucket = path.matches(".*/api/v1/jobs/[^/;]+/files/[^/;]+/hd") ? "ratelimit:hd:" : "ratelimit:jobcreate:";
+                if (!isAllowed(bucket + clientIpService.resolve(httpReq), MAX_REQUESTS, WINDOW)) {
+                    httpRes.setHeader("Retry-After", String.valueOf(WINDOW.toSeconds()));
+                    reject(httpRes, "{\"error\":\"TOO_MANY_REQUESTS\"}");
                     return;
                 }
             } else if (path.contains("/api/v1/auth/") && !path.endsWith("/logout")) {
