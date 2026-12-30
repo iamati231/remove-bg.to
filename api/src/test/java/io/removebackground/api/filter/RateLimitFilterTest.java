@@ -303,12 +303,13 @@ class RateLimitFilterTest {
         when(valueOps.increment(anyString())).thenReturn(2L);
         RateLimitFilter filter = new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis);
 
-        // The last one reaches the upload endpoint, but ends in /hd once decoded.
-        for (String path : List.of("/api/v1/jobs", "/api/v1/jobs/from-url", "/api/v1/%6Aobs", "/api/v1/jobs;a=%2Fhd")) {
+        // The last two reach an upload endpoint, but look like an HD download once decoded.
+        for (String path : List.of("/api/v1/jobs", "/api/v1/jobs/from-url", "/api/v1/%6Aobs", "/api/v1/jobs;a=%2Fhd",
+                "/api/v1/jobs/from-url;a=%2Ffiles%2Fb%2Fhd")) {
             filter.doFilter(post(path, "203.0.113.31"), mock(HttpServletResponse.class), mock(FilterChain.class));
         }
 
-        verify(valueOps, times(4)).increment("ratelimit:jobcreate:203.0.113.31");
+        verify(valueOps, times(5)).increment("ratelimit:jobcreate:203.0.113.31");
         verifyNoMoreInteractions(valueOps);
     }
 

@@ -53,7 +53,7 @@ public class RateLimitFilter implements Filter {
             if (path.contains("/api/v1/jobs")) {
                 // HD downloads are counted apart: they are limited too, but never use up the uploads.
                 // The whole route, so no upload can pass as one by merely ending in /hd.
-                String bucket = path.matches(".*/api/v1/jobs/[^/]+/files/[^/]+/hd") ? "ratelimit:hd:" : "ratelimit:jobcreate:";
+                String bucket = path.matches(".*/api/v1/jobs/[^/;]+/files/[^/;]+/hd") ? "ratelimit:hd:" : "ratelimit:jobcreate:";
                 if (!isAllowed(bucket + clientIpService.resolve(httpReq), MAX_REQUESTS, WINDOW)) {
                     httpRes.setHeader("Retry-After", String.valueOf(WINDOW.toSeconds()));
                     reject(httpRes, "{\"error\":\"TOO_MANY_REQUESTS\"}");
