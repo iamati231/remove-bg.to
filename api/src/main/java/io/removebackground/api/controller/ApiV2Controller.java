@@ -173,9 +173,12 @@ public class ApiV2Controller {
                     log.warn("SSRF attempt blocked for image_url: {}", imageUrl);
                     return ResponseEntity.badRequest().body(Map.of("error",
                             "image_url must point to a public internet address."));
+                } catch (UrlFetchUtil.FetchException e) {
+                    return ResponseEntity.badRequest().body(Map.of("error", "Could not fetch image_url: " + e.getMessage()));
                 } catch (IOException e) {
-                    return ResponseEntity.badRequest().body(Map.of("error",
-                            "Could not fetch image_url: " + e.getMessage()));
+                    // The text may come from deep in the JDK: for the log, not for the caller.
+                    log.info("Could not fetch image_url: {}", e.toString());
+                    return ResponseEntity.badRequest().body(Map.of("error", "Could not fetch image_url."));
                 }
                 if (imageBytes.length > maxBytes) {
                     return ResponseEntity.badRequest().body(Map.of("error",

@@ -45,6 +45,9 @@ public final class ImageCheck {
                 param.setSourceSubsampling(step, step, 0, 0);
                 reader.read(0, param);
                 return Result.OK;
+            } catch (RuntimeException e) {
+                // The JDK readers throw these on some damaged files instead of an IOException.
+                return Result.UNREADABLE;
             } finally {
                 reader.dispose();
             }

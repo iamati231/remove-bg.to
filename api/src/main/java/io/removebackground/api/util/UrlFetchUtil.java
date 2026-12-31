@@ -32,6 +32,13 @@ public final class UrlFetchUtil {
 
     private UrlFetchUtil() {}
 
+    /** A failure told in this class's own words, which the caller of the API may see. */
+    public static final class FetchException extends IOException {
+        public FetchException(String message) {
+            super(message);
+        }
+    }
+
     @FunctionalInterface
     interface Lookup {
         InetAddress[] resolve(String host) throws UnknownHostException;
@@ -74,20 +81,20 @@ public final class UrlFetchUtil {
                             || status == 307 || status == 308) {
                         String location = response.location();
                         if (location == null || location.isBlank()) {
-                            throw new IOException("Redirect without Location header");
+                            throw new FetchException("Redirect without Location header");
                         }
                         url = new URL(url, location);
                         continue;
                     }
 
                     if (status < 200 || status >= 300) {
-                        throw new IOException("HTTP " + status + " fetching URL");
+                        throw new FetchException("HTTP " + status + " fetching URL");
                     }
 
                     return readUpTo(response.body(), (int) maxBytes + 1, time);
                 }
             }
-            throw new IOException("Too many redirects");
+            throw new FetchException("Too many redirects");
         }
     }
 
@@ -117,7 +124,7 @@ public final class UrlFetchUtil {
     private static Response getPlain(URL url, InetAddress address, TimeLimit time) throws IOException {
         String host = url.getHost();
         if (!host.chars().allMatch(c -> c > ' ' && c < 127)) {
-            throw new IOException("Unsupported host name");
+            throw new FetchException("Unsupported host name");
         }
         Socket socket = new Socket(Proxy.NO_PROXY);
         try {
@@ -179,7 +186,7 @@ public final class UrlFetchUtil {
     private static int readStatus(InputStream in) throws IOException {
         String line = readLine(in);
         if (!line.matches("(?s)HTTP/1\\.\\d \\d{3}( .*)?")) {
-            throw new IOException("Not an HTTP response");
+            throw new FetchException("Not an HTTP response");
         }
         return Integer.parseInt(line.substring(9, 12));
     }
@@ -192,14 +199,14 @@ public final class UrlFetchUtil {
             int colon = line.indexOf(':');
             if (colon > 0) headers.putIfAbsent(line.substring(0, colon).trim(), line.substring(colon + 1).trim());
         }
-        throw new IOException("Too many response headers");
+        throw new FetchException("Too many response headers");
     }
 
     private static String readLine(InputStream in) throws IOException {
         StringBuilder line = new StringBuilder();
         for (int c = in.read(); c != '\n'; c = in.read()) {
-            if (c < 0) throw new IOException("Response ended early");
-            if (line.length() >= MAX_HEADER_LINE) throw new IOException("Response line too long");
+            if (c < 0) throw new FetchException("Response ended early");
+            if (line.length() >= MAX_HEADER_LINE) throw new FetchException("Response line too long");
             if (c != '\r') line.append((char) c);
         }
         return line.toString();
@@ -220,7 +227,7 @@ public final class UrlFetchUtil {
         } catch (NumberFormatException e) {
             // reported below
         }
-        throw new IOException("Bad size in response");
+        throw new FetchException("Bad size in response");
     }
 
     /** Percent-encodes whatever may not stand in a request line, line breaks above all. */
@@ -302,9 +309,9 @@ public final class UrlFetchUtil {
             }
             if (left == 0) return -1;
             int read = in.read(buffer, offset, (int) Math.min(length, left));
-            if (read < 0) throw new IOException("Response ended early");
+            if (read < 0) throw new FetchException("Response ended early");
             left -= read;
-            if (left == 0 && chunked && !readLine(in).isEmpty()) throw new IOException("Bad chunk");
+            if (left == 0 && chunked && !readLine(in).isEmpty()) throw new FetchException("Bad chunk");
             return read;
         }
 
@@ -334,7 +341,7 @@ public final class UrlFetchUtil {
 
         void check() throws IOException {
             if (System.nanoTime() - end >= 0) {
-                throw new IOException("Fetching the URL took too long");
+                throw new FetchException("Fetching the URL took too long");
             }
         }
 
