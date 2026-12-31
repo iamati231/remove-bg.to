@@ -25,6 +25,8 @@ import java.util.Optional;
 public class UserService implements UserDetailsService {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    /** For first and last name each; the profile form has the same limit. */
+    private static final int MAX_NAME_LENGTH = 100;
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -172,11 +174,16 @@ public class UserService implements UserDetailsService {
 
     @Transactional
     public void updateProfile(String email, String firstName, String lastName) {
+        if (tooLong(firstName) || tooLong(lastName)) throw new IllegalArgumentException("NAME_TOO_LONG");
         userRepository.findByEmailIgnoreCase(email).ifPresent(u -> {
             u.setFirstName(firstName != null ? firstName.trim() : null);
             u.setLastName(lastName != null ? lastName.trim() : null);
             userRepository.save(u);
         });
+    }
+
+    private static boolean tooLong(String name) {
+        return name != null && name.trim().length() > MAX_NAME_LENGTH;
     }
 
     @Transactional(readOnly = true)

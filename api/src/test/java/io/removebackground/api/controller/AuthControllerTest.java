@@ -110,6 +110,38 @@ class AuthControllerTest {
     }
 
     @Test
+    void registrationRefusesWhatIsNoAddress() {
+        when(userService.register(anyString(), anyString(), anyString()))
+                .thenThrow(new IllegalArgumentException("REACHED_SERVICE"));
+        String tooLong = "a".repeat(242) + "@example.test"; // 255 characters
+
+        for (String email : new String[]{"a@b", "a@@example.test", "a b@example.test", "a@exam ple.test",
+                "a\u0000@example.test", "@example.test", "a@.test", tooLong}) {
+            ResponseEntity<?> res = register(email);
+
+            assertEquals(Map.of("error", "INVALID_INPUT"), res.getBody(), email);
+        }
+        verify(loginAttemptService, never()).recordFailure(any());
+    }
+
+    @Test
+    void registrationAcceptsLessCommonAddresses() {
+        when(userService.register(anyString(), anyString(), anyString()))
+                .thenThrow(new IllegalArgumentException("REACHED_SERVICE"));
+        String longest = "a".repeat(241) + "@example.test"; // 254 characters
+
+        for (String email : new String[]{"first.last+tag@mail.example.test", "o'brien@example.test",
+                "müller@büro.example", longest}) {
+            assertEquals(Map.of("error", "REACHED_SERVICE"), register(email).getBody(), email);
+        }
+    }
+
+    private ResponseEntity<?> register(String email) {
+        return controller.register(Map.of("email", email, "password", "secret"),
+                mock(HttpServletRequest.class), mock(HttpServletResponse.class));
+    }
+
+    @Test
     void resetSaysWhyAPasswordIsRefused() {
         HttpServletRequest request = mock(HttpServletRequest.class);
         when(userService.resetPassword("good-token", "short"))

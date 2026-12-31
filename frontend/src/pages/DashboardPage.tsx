@@ -92,7 +92,9 @@ export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, 
         setProfileMsg({ ok: true, text: t('dashboard.profileSaved') })
         await onRefresh()
       } else {
-        setProfileMsg({ ok: false, text: t('dashboard.profileError') })
+        const data = await res.json().catch(() => null)
+        const key = data?.error === 'NAME_TOO_LONG' ? 'dashboard.profileNameTooLong' : 'dashboard.profileError'
+        setProfileMsg({ ok: false, text: t(key) })
       }
     } catch {
       setProfileMsg({ ok: false, text: t('dashboard.profileError') })
@@ -262,6 +264,7 @@ export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, 
                   <input
                     type="text"
                     autoComplete="given-name"
+                    maxLength={100}
                     value={firstName}
                     onChange={e => setFirstName(e.target.value)}
                     placeholder={t('dashboard.firstNamePlaceholder')}
@@ -273,6 +276,7 @@ export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, 
                   <input
                     type="text"
                     autoComplete="family-name"
+                    maxLength={100}
                     value={lastName}
                     onChange={e => setLastName(e.target.value)}
                     placeholder={t('dashboard.lastNamePlaceholder')}
