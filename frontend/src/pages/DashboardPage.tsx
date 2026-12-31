@@ -89,7 +89,7 @@ export function DashboardPage({ user, lang: _lang, onRefresh, onChangePassword, 
         body: JSON.stringify({ firstName: firstName.trim(), lastName: lastName.trim() }),
       })
       if (res.status === 429) {
-        setProfileMsg({ ok: false, text: t('errors.TOO_MANY_REQUESTS') })
+        setProfileMsg({ ok: false, text: t('dashboard.profileTooManyRequests') })
       } else if (res.ok) {
         setProfileMsg({ ok: true, text: t('dashboard.profileSaved') })
         await onRefresh()
