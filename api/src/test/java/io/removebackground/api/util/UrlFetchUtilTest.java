@@ -181,6 +181,15 @@ class UrlFetchUtilTest {
     }
 
     @Test
+    void saysInItsOwnWordsWhyAFetchFailed() throws IOException {
+        int port = serve("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+
+        assertThatThrownBy(() -> fetch(http(port), 1000, ALLOW_ALL))
+                .isInstanceOf(UrlFetchUtil.FetchException.class)
+                .hasMessage("HTTP 404 fetching URL");
+    }
+
+    @Test
     void rejectsAnEndlessResponseHeader() throws IOException {
         int port = serve("HTTP/1.1 200 OK\r\nX-Long: " + "a".repeat(100_000) + "\r\n\r\n");
 
