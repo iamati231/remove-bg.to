@@ -38,7 +38,7 @@ public class AuthController {
     private String jwtCookieSameSite;
     @Value("${app.jwt.cookie-domain:}")
     private String jwtCookieDomain;
-    @Value("${app.jwt.expiry-days:30}")
+    @Value("${app.jwt.expiry-days:7}")
     private int jwtExpiryDays;
 
     @PostMapping("/register")
