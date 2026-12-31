@@ -144,9 +144,13 @@ public class AuthController {
         if (auth == null) return ResponseEntity.status(401).body(Map.of("error", "Not authenticated"));
         String firstName = body.getOrDefault("firstName", "").trim();
         String lastName  = body.getOrDefault("lastName",  "").trim();
-        userService.updateProfile(auth.getName(),
-                firstName.isBlank() ? null : firstName,
-                lastName.isBlank()  ? null : lastName);
+        try {
+            userService.updateProfile(auth.getName(),
+                    firstName.isBlank() ? null : firstName,
+                    lastName.isBlank()  ? null : lastName);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
         return ResponseEntity.ok(Map.of("success", true));
     }
 
