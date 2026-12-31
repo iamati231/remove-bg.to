@@ -10,6 +10,9 @@ import io.removebackground.api.admin.ActivityLog;
 import io.removebackground.api.model.User;
 import io.removebackground.api.repository.UserRepository;
 import io.removebackground.api.service.BillingService;
+import io.removebackground.api.service.ClientIpService;
+import io.removebackground.api.service.LoginAttemptService;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,10 +25,15 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class StripeController {
 
+    /** How old a signature may be: the library's own default. */
+    private static final long SIGNATURE_TOLERANCE_SECONDS = 300;
+
     private final BillingService billingService;
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
     private final ActivityLog activityLog;
+    private final LoginAttemptService loginAttemptService;
+    private final ClientIpService clientIpService;
 
     @Value("${app.stripe.webhook-secret:}")
     private String webhookSecret;
@@ -34,7 +42,8 @@ public class StripeController {
     @PostMapping(value = "/webhook", consumes = "application/json")
     public ResponseEntity<String> webhook(
             @RequestBody String payload,
-            @RequestHeader(value = "Stripe-Signature", required = false) String sigHeader) {
+            @RequestHeader(value = "Stripe-Signature", required = false) String sigHeader,
+            HttpServletRequest request) {
 
         if (webhookSecret.isBlank()) {
             // Not acknowledged, so that Stripe delivers the event again once the secret is set.
@@ -44,8 +53,15 @@ public class StripeController {
 
         Event event;
         try {
-            event = Webhook.constructEvent(payload, sigHeader, webhookSecret);
+            // Verified before parsing, so that whatever Stripe did not sign counts as a bad signature.
+            Webhook.Signature.verifyHeader(payload, sigHeader == null ? "" : sigHeader, webhookSecret,
+                    SIGNATURE_TOLERANCE_SECONDS);
+            event = Webhook.constructEvent(payload, sigHeader, webhookSecret, SIGNATURE_TOLERANCE_SECONDS);
         } catch (SignatureVerificationException e) {
+            // Only bad signatures are counted and refused: a signed event gets through whatever the count.
+            String caller = "webhook:" + clientIpService.resolve(request);
+            if (loginAttemptService.isBlocked(caller)) return ResponseEntity.status(429).body("too many requests");
+            loginAttemptService.recordFailure(caller);
             log.warn("Stripe webhook signature invalid");
             return ResponseEntity.badRequest().body("invalid signature");
         }

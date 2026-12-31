@@ -176,7 +176,7 @@ export default function App() {
           alert(t('auth.alreadySubscribed'))
         }
       } else {
-        alert(code || 'Checkout failed')
+        alert(code === 'TOO_MANY_REQUESTS' ? t('errors.TOO_MANY_REQUESTS') : code || 'Checkout failed')
       }
     } finally {
       setCheckoutLoading(null)

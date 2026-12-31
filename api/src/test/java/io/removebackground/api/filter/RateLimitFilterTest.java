@@ -398,6 +398,27 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void profileChangesAndCheckoutCountInBucketsOfTheirOwn() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(valueOps);
+        when(valueOps.increment(anyString())).thenReturn(1L);
+        RateLimitFilter filter = new RateLimitFilter(new ClientIpService("127.0.0.1,::1"), redis);
+        HttpServletRequest profile = post("/api/v1/auth/profile", "203.0.113.40");
+        when(profile.getMethod()).thenReturn("PUT");
+
+        for (HttpServletRequest request : List.of(profile, post("/api/v1/user/checkout", "203.0.113.40"))) {
+            filter.doFilter(request, mock(HttpServletResponse.class), mock(FilterChain.class));
+        }
+
+        verify(valueOps).increment("ratelimit:profile:203.0.113.40");
+        verify(redis).expire("ratelimit:profile:203.0.113.40", Duration.ofMinutes(15));
+        verify(valueOps).increment("ratelimit:checkout:203.0.113.40");
+        verify(redis).expire("ratelimit:checkout:203.0.113.40", Duration.ofHours(1));
+        verifyNoMoreInteractions(valueOps);
+    }
+
+    @Test
     void neverCountsSignOut() throws Exception {
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
         HttpServletRequest request = post("/api/v1/auth/logout", "203.0.113.23");

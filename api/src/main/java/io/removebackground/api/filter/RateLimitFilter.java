@@ -15,8 +15,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /**
- * Limits POSTs per client IP: job creation and HD downloads to 20 an hour each, the account endpoints to
- * 30 in 15 minutes, the public API ({@code /api/v2}) to 60 a minute, each in its own bucket. Redis-backed (same pattern as
+ * Limits requests per client IP, each group in its own bucket: POSTs for job creation, HD downloads and
+ * checkout to 20 an hour each, the account endpoints and profile changes (PUT) to 30 in 15 minutes each, the
+ * public API ({@code /api/v2}) to 60 a minute. The payment webhook limits itself. Redis-backed (same pattern as
  * {@link io.removebackground.api.service.IpRateLimitService}) so the limit is shared
  * across all API instances and survives restarts — the previous in-memory
  * ConcurrentHashMap reset on every deploy and didn't work across replicas.
@@ -46,9 +47,15 @@ public class RateLimitFilter implements Filter {
         HttpServletRequest httpReq = (HttpServletRequest) request;
         HttpServletResponse httpRes = (HttpServletResponse) response;
 
-        if ("POST".equalsIgnoreCase(httpReq.getMethod())) {
-            // Decoded, as routing decodes too: /api/%762/... reaches the same controller.
-            String path = UriUtils.decode(httpReq.getRequestURI(), StandardCharsets.UTF_8);
+        // The profile is the only PUT that counts: DELETE and PUT elsewhere must not use up another limit.
+        if ("PUT".equalsIgnoreCase(httpReq.getMethod()) && decodedPath(httpReq).contains("/api/v1/auth/profile")) {
+            if (!isAllowed("ratelimit:profile:" + clientIpService.resolve(httpReq), AUTH_MAX_REQUESTS, AUTH_WINDOW)) {
+                httpRes.setHeader("Retry-After", String.valueOf(AUTH_WINDOW.toSeconds()));
+                reject(httpRes, "{\"error\":\"TOO_MANY_REQUESTS\"}");
+                return;
+            }
+        } else if ("POST".equalsIgnoreCase(httpReq.getMethod())) {
+            String path = decodedPath(httpReq);
 
             if (path.contains("/api/v1/jobs")) {
                 // HD downloads are counted apart: they are limited too, but never use up the uploads.
@@ -65,6 +72,12 @@ public class RateLimitFilter implements Filter {
                     reject(httpRes, "{\"error\":\"TOO_MANY_ATTEMPTS\"}");
                     return;
                 }
+            } else if (path.contains("/api/v1/user/checkout")) {
+                if (!isAllowed("ratelimit:checkout:" + clientIpService.resolve(httpReq), MAX_REQUESTS, WINDOW)) {
+                    httpRes.setHeader("Retry-After", String.valueOf(WINDOW.toSeconds()));
+                    reject(httpRes, "{\"error\":\"TOO_MANY_REQUESTS\"}");
+                    return;
+                }
             } else if (path.contains("/api/v2/")) {
                 if (!isAllowed("ratelimit:apiv2:" + clientIpService.resolve(httpReq), API_MAX_REQUESTS, API_WINDOW)) {
                     httpRes.setHeader("Retry-After", String.valueOf(API_WINDOW.toSeconds()));
@@ -76,6 +89,11 @@ public class RateLimitFilter implements Filter {
         }
 
         chain.doFilter(request, response);
+    }
+
+    /** Decoded, as routing decodes too: /api/%762/... reaches the same controller. */
+    private static String decodedPath(HttpServletRequest request) {
+        return UriUtils.decode(request.getRequestURI(), StandardCharsets.UTF_8);
     }
 
     private void reject(HttpServletResponse response, String json) throws IOException {
