@@ -18,11 +18,16 @@ import org.springframework.web.bind.annotation.*;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
 public class AuthController {
+
+    // For typos, not the full address syntax: one @, a dot in the domain, no spaces or control characters.
+    private static final Pattern EMAIL_SHAPE =
+            Pattern.compile("[^@\\s\\p{Cntrl}]+@[^@\\s\\p{Cntrl}]+\\.[^@\\s\\p{Cntrl}]+");
 
     private final UserService userService;
     private final LoginAttemptService loginAttemptService;
@@ -46,7 +51,8 @@ public class AuthController {
         String email = body.getOrDefault("email", "").trim().toLowerCase();
         String password = body.getOrDefault("password", "");
         String lang = body.getOrDefault("lang", "de");
-        if (email.isBlank() || !email.contains("@") || password.isBlank()) {
+        // 254 characters is the longest address mail servers take.
+        if (email.length() > 254 || !EMAIL_SHAPE.matcher(email).matches() || password.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "INVALID_INPUT"));
         }
 
