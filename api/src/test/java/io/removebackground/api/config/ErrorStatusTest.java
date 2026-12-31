@@ -5,11 +5,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.TestPropertySource;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -57,6 +60,28 @@ class ErrorStatusTest {
         HttpResponse<String> response = post("/api/v1/auth/login", "text/plain", "x");
         assertPlainError(response, 415);
         assertThat(response.body()).contains("\"status\":415");
+    }
+
+    /** A GIF and a BMP on which the JDK decoders throw instead of reporting an unreadable file. */
+    @Test
+    void damagedImagesAreUnreadable() throws Exception {
+        String[] images = {
+                "R0lGODlhBAAEAPAAAAAAAAAAACwAAAAABAAAAEAICQABCBxIsCCAgAA7",
+                "Qk1mAAAAAAAAADYAANwoAAAABAAAAAQAAAABABgAAAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"};
+
+        for (String image : images) {
+            ByteArrayOutputStream body = new ByteArrayOutputStream();
+            body.write(("--x\r\nContent-Disposition: form-data; name=\"files\"; filename=\"a.png\"\r\n"
+                    + "Content-Type: image/png\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            body.write(Base64.getDecoder().decode(image));
+            body.write("\r\n--x--\r\n".getBytes(StandardCharsets.US_ASCII));
+            HttpResponse<String> response = send(HttpRequest.newBuilder(uri("/api/v1/jobs"))
+                    .header("Content-Type", "multipart/form-data; boundary=x")
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())));
+
+            assertThat(response.statusCode()).isEqualTo(400);
+            assertThat(response.body()).contains("\"error\":\"UNREADABLE_IMAGE:a.png\"");
+        }
     }
 
     @Test
