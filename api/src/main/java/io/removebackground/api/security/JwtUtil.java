@@ -21,7 +21,7 @@ public class JwtUtil {
     @Value("${app.jwt.secret}")
     private String secret;
 
-    @Value("${app.jwt.expiry-days:30}")
+    @Value("${app.jwt.expiry-days:7}")
     private int expiryDays;
 
     @PostConstruct
