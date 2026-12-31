@@ -54,6 +54,32 @@ class ApiV2RateLimitWiringTest {
         });
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void profileAndCheckoutAreLimitedAndSignOutNeverIs() {
+        ValueOperations<String, String> counter = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(counter);
+        when(counter.increment(anyString())).thenReturn(61L);
+
+        assertSoftly(softly -> {
+            for (String path : new String[]{"/api/v1/auth/profile", "/api/v1/auth/%70rofile"}) {
+                softly.assertThat(statusOf("PUT", path)).as(path).isEqualTo(429);
+            }
+            for (String path : new String[]{"/api/v1/user/checkout", "/api/v1/%75ser/checkout"}) {
+                softly.assertThat(statusOf("POST", path)).as(path).isEqualTo(429);
+            }
+            softly.assertThat(statusOf("POST", "/api/v1/auth/logout")).isEqualTo(200);
+        });
+    }
+
+    /** A call without a sign-in. */
+    private int statusOf(String method, String path) {
+        return send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Content-Type", "application/json")
+                .method(method, HttpRequest.BodyPublishers.ofString("{}"))
+                .build());
+    }
+
     /** A call without a key: the controller would answer 401. */
     private int statusOf(String path) {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
@@ -62,6 +88,10 @@ class ApiV2RateLimitWiringTest {
                         "--x\r\nContent-Disposition: form-data; name=\"image_url\"\r\n\r\n"
                                 + "https://example.com/a.png\r\n--x--\r\n"))
                 .build();
+        return send(request);
+    }
+
+    private static int send(HttpRequest request) {
         try {
             return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
         } catch (Exception e) {
