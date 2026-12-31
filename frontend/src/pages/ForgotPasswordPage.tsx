@@ -28,8 +28,8 @@ export function ForgotPasswordPage({ lang, onBack }: Props) {
         setSent(true)
       } else {
         const data = await res.json()
-        const shared = accountErrorKey(data.error)
-        setError(shared ? t(shared) : data.error || 'Error')
+        // Never the server's own words: they are not translated.
+        setError(t(accountErrorKey(data.error) ?? 'errors.unknown'))
       }
     } catch {
       setError('Network error')
